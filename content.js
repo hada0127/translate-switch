@@ -6,6 +6,13 @@
   if (globalThis.__gwTS2) return;
   const VERSION = chrome.runtime.getManifest().version;
 
+  const CLI_FATAL = new Set(['noPermission', 'noHost', 'noCli', 'notLoggedIn']);
+  const CLI_MSG = { noPermission: 'cliNoPermission', noHost: 'cliNoHost', noCli: 'cliNoCli',
+    notLoggedIn: 'cliNotLoggedIn', cliError: 'cliError', timeout: 'cliTimeout',
+    badOutput: 'cliBadOutput', badInput: 'cliBadOutput' };
+  const CLI_MAX_LINE = 4000; // UNVERIFIED: 긴 줄 상한은 실 Chrome QA 에서 확인
+  const cliLang = new Map();
+  let cliLongWarned = false;
   const MSG = '__gwJa2Ko';
   const XHTML = 'http://www.w3.org/1999/xhtml';
   const HAN = '㐀-䶿一-鿿';
@@ -277,8 +284,93 @@
       if (!torn) restoreStatus();
     }
   }
+  function cliTranslator(src, tgt) {
+    const owner = crypto.getRandomValues(new Uint32Array(4)).join('-');
+    const engine = settings.engine;
+    let pending = [], chars = 0, timer = 0, dead = null;
+    const active = new Set();
+    const error = (kind) => Object.assign(new Error(kind), { gwCliKind: kind });
+    function stop(kind) {
+      dead = error(kind);
+      clearTimeout(timer); timer = 0;
+      for (const item of pending.splice(0)) item.reject(dead);
+      chars = 0;
+      for (const batch of active) for (const item of batch) item.reject(dead);
+      active.clear();
+    }
+    function flush() {
+      clearTimeout(timer); timer = 0;
+      if (!pending.length || dead) return;
+      const batch = pending; pending = []; chars = 0;
+      active.add(batch);
+      Promise.resolve().then(() => {
+        if (dead) throw dead;
+        return chrome.runtime.sendMessage({ type: 'gw-cli-translate', engine, source: src, target: tgt,
+          lines: batch.map((x) => x.line), owner });
+      }).then((response) => {
+        if (dead) throw dead;
+        if (!response?.ok) throw error(response?.kind || 'cliError');
+        if (!Array.isArray(response.items) || response.items.length !== batch.length || response.items.some((x) =>
+          !x || typeof x.t !== 'string' || x.t.length > 20000 || typeof x.l !== 'string' ||
+          (x.l !== '' && !/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(x.l)))) throw error('badOutput');
+        response.items.forEach((x, i) => {
+          cliLang.set(batch[i].line, x.l);
+          if (cliLang.size > CACHE_MAX) cliLang.delete(cliLang.keys().next().value);
+          batch[i].resolve(x.t);
+        });
+      }).catch((e) => {
+        const err = e?.gwCliKind ? e : error('cliError');
+        if (CLI_FATAL.has(err.gwCliKind)) stop(err.gwCliKind);
+        for (const item of batch) item.reject(err);
+      }).finally(() => active.delete(batch));
+    }
+    function translateMany(lines) {
+      if (dead) return Promise.reject(dead);
+      return Promise.all(lines.map((line) => {
+        if (typeof line !== 'string' || !line.length || line.length > CLI_MAX_LINE) return Promise.reject(error('badInput'));
+        if (pending.length && (pending.length >= 40 || chars + line.length > 8000)) flush();
+        const result = new Promise((resolve, reject) => pending.push({ line, resolve, reject }));
+        chars += line.length;
+        if (pending.length >= 40 || chars >= 8000) flush();
+        else if (!timer) timer = setTimeout(flush, 80);
+        return result;
+      }));
+    }
+    return { owner, translate: (line) => translateMany([line]).then(([text]) => text), translateMany,
+      destroy() {
+        if (dead?.gwCliKind === 'cancelled') return;
+        stop('cancelled');
+        try { Promise.resolve(chrome.runtime.sendMessage({ type: 'gw-cli-cancel', owner })).catch(() => {}); } catch {}
+      } };
+  }
+  async function prefetchCli(parts, rule) {
+    const groups = new Map(), myGen = gen, epoch = releaseEpoch;
+    for (const part of parts) {
+      const line = part.trim();
+      if (!line || !RE.test(line)) continue;
+      if (line.length > CLI_MAX_LINE) {
+        if (!cliLongWarned) { cliLongWarned = true; console.warn('[translate-switch] CLI line length', line.length); }
+        continue;
+      }
+      const so = await sourceOf(line);
+      if (!on || gen !== myGen || epoch !== releaseEpoch) return;
+      if (!so || so.lang === rule.target) continue;
+      const pair = `${so.lang}>${rule.target}`;
+      if (cache.has(`${pair}|${line}`)) continue;
+      if (!groups.has(so.lang)) groups.set(so.lang, new Set());
+      groups.get(so.lang).add(line);
+    }
+    await Promise.all([...groups].map(async ([src, unique]) => {
+      const lines = [...unique], tl = await getTranslator(src, rule.target);
+      if (!on || gen !== myGen || epoch !== releaseEpoch) return;
+      const texts = await tl.translateMany(lines);
+      if (!on || gen !== myGen || epoch !== releaseEpoch) return;
+      lines.forEach((line, i) => remember(`${src}>${rule.target}|${line}`, texts[i]));
+    }));
+  }
   function getTranslator(src, tgt) {
     const key = `${src}>${tgt}`;
+    if (settings?.engine && settings.engine !== 'builtin') return translators.get(key, async () => cliTranslator(src, tgt));
     if (translators.has(key)) return translators.promiseOf(key);
     const p = translators.get(key, async () => {
       if (!self.isSecureContext) { const e = new Error(t('needHttps')); e.gwKind = 'api'; throw e; }
@@ -323,6 +415,7 @@
     // 페이지 언어는 아니지만 이 페이지에서 일본어(가나)가 이미 여러 줄 보였으면, 한자만 있는 줄도 일본어로 본다
     // (예: 한국어 그룹웨어 안의 일본어 메일 — 「件名」「添付資料」 같은 줄). 감지기를 안 써서 클릭도 덜 필요하다.
     if (HAN_ANY.test(line) && kanaSeen.size >= 3) return { lang: 'ja', sure: true };
+    if (settings.engine && settings.engine !== 'builtin') return { lang: 'auto', sure: true };
     // 감지기는 필요할 때만 만든다(만들 때도 클릭이 필요할 수 있어 아낀다).
     const epoch = releaseEpoch;
     const d = await getDetector();
@@ -339,12 +432,12 @@
 
   // ── 번역 작업 ──
   const queue = [];
-  let workers = 0;
+  let workers = 0; // CLI 상한 16: UNVERIFIED, T7 에서 확인
   let wGen = -1;
   function enqueue(nodes) {
     if (wGen !== gen) { wGen = gen; workers = 0; }
     queue.push(...nodes);
-    while (on && !suspended && !document.hidden && !needClick && workers < 4 && queue.length) {
+    while (on && !suspended && !document.hidden && !needClick && workers < (settings?.engine && settings.engine !== 'builtin' ? 16 : 4) && queue.length) {
       workers++;
       const g = gen;
       work(g).finally(() => {
@@ -364,6 +457,13 @@
     if (torn || suspended || document.hidden || draining) return;
     draining = true;
     try {
+      if (settings?.engine && settings.engine !== 'builtin' && CLI_FATAL.has(lastErr?.kind)) {
+        const kind = lastErr.kind;
+        failed = [];
+        disable();
+        if (isTop) alertBox(t(CLI_MSG[kind]));
+        return;
+      }
       if (failed.length && retries < 2) {
         // 번역 실패가 남아 있다 — 모델을 막 받은 직후 번역기가 잠깐 불안정한 경우가 있어, 번역기를 새로 만들어 다시 시도한다.
         retries++;
@@ -406,6 +506,7 @@
       try {
         // 한 덩어리 텍스트(텍스트 메일 본문 등)는 줄 단위로 번역해 줄바꿈을 지킨다.
         const parts = src.split(/(\r?\n)/);
+        if (settings.engine && settings.engine !== 'builtin') await prefetchCli(parts, rule);
         const out = [];      // 문자열 또는 { pre, tr, post, orig, lang }
         let any = false;
         const heldLangs = new Set(); // 이 노드에서 미룬 언어(여럿일 수 있다)
@@ -413,6 +514,7 @@
         for (const part of parts) {
           const line = part.trim();
           if (!line || !RE.test(line)) { out.push(part); continue; }
+          if (settings.engine && settings.engine !== 'builtin' && line.length > CLI_MAX_LINE) { out.push(part); continue; }
           let so;
           try { so = await sourceOf(line); } catch (e) {
             if (!on || gen !== myGen) return;
@@ -450,7 +552,7 @@
             if (suspended || document.hidden || epoch !== releaseEpoch) { queue.unshift(n); return; }
           }
           any = true;
-          out.push({ pre: part.match(/^\s*/)[0], tr, post: part.match(/\s*$/)[0], orig: line, lang: so.lang });
+          out.push({ pre: part.match(/^\s*/)[0], tr, post: part.match(/\s*$/)[0], orig: line, lang: settings.engine && settings.engine !== 'builtin' && so.lang === 'auto' ? (cliLang.get(line) || 'auto') : so.lang });
         }
         if (!on || gen !== myGen) return;
         if (suspended || document.hidden || epoch !== releaseEpoch) { queue.unshift(n); return; }
@@ -490,7 +592,7 @@
           return;
         }
         // 크롬 번역기가 문장·언어 쌍을 처리하지 못한 경우(「Unable to translate…」 등) — 이 노드는 재시도 후보로 둔다.
-        lastErr = { name: e?.name, message: e?.message || String(e) };
+        lastErr = { name: e?.name, message: e?.message || String(e), kind: e?.gwCliKind };
         failed.push(n);
         console.warn('[translate-switch] skipped', e);
       }
@@ -635,7 +737,7 @@
     on = true;
     initializing = true;
     const myGen = ++gen;
-    status(t('preparing'));
+    status(t(settings.engine && settings.engine !== 'builtin' ? 'cliWorking' : 'preparing'));
     // 문구 조회가 확장을 정리했으면 관찰자·타이머를 다시 붙이지 않는다.
     if (torn) return;
     if (!observer) {
@@ -799,14 +901,14 @@
     try { host = new URL(self.origin).hostname; } catch {}
     if (torn) return;
     try {
-      const s = await chrome.storage.sync.get(GW_DEFAULTS);
+      const [s, local] = await Promise.all([chrome.storage.sync.get(GW_DEFAULTS), chrome.storage.local.get({ engine: 'builtin' })]);
       if (torn) return;
-      applySettings({ shortcut: s.shortcut, pill: s.pill, position: s.position, highlight: s.highlight, hlColor: s.hlColor, site: gwResolve(s, host) });
+      applySettings({ engine: local.engine, shortcut: s.shortcut, pill: s.pill, position: s.position, highlight: s.highlight, hlColor: s.hlColor, site: gwResolve(s, host) });
     } catch { if (!alive()) teardown(); }
   }
   function applySettings(next) {
     if (torn) return;
-    const key = next.site ? `${next.site.source}>${next.site.target}` : '';
+    const key = next.site ? `${next.engine || 'builtin'}|${next.site.source}>${next.site.target}` : '';
     const rk = JSON.stringify(next.site);
     if (key !== langKey) {
       // 사이트 언어가 바뀌면 지금 번역은 되돌리고 번역기를 새로 만든다.
@@ -815,6 +917,7 @@
       wantOn = want;
       releaseAll();
       cache.clear();
+      if (settings?.engine && settings.engine !== 'builtin') cliLang.clear();
       langKey = key;
       const src = next.site?.source;
       RE = !src || src === 'auto' ? ANY_LETTERS : scriptOf(src);
@@ -838,7 +941,7 @@
     announceReady();
     syncVisibility();
   }
-  function onStorage(_, area) { if (!torn && area === 'sync') loadSettings(); }
+  function onStorage(_, area) { if (!torn && (area === 'sync' || area === 'local')) loadSettings(); }
 
   // ── 단축키: 맥 ⌘K, 윈도우 Ctrl+K ──
   // 물리 키(code)로 본다 — 한글(ㅏ)·일본어(の) 자판, Caps Lock·Shift 에서도 같은 K 자리면 동작.
@@ -954,7 +1057,7 @@
 
   // 진단 정보(문제 신고용) — 개인 정보 없이 상태 수치와 마지막 오류만.
   function diag() {
-    return { v: VERSION, suspended, initializing, releaseWanted, deferredEnable, torn, released, url: location.origin, lang: document.documentElement.lang, pageLang, on, ready, needClick,
+    return { v: VERSION, engine: settings?.engine, suspended, initializing, releaseWanted, deferredEnable, torn, released, url: location.origin, lang: document.documentElement.lang, pageLang, on, ready, needClick,
       pendingNeed, waiting: waiting.length, waitingDetect: waitingDetect.length, held: held.length, queue: queue.length, workers,
       translators: [...translators.keys()], failedPairs: [...failedPairs], done: done.size, failed: failed.length, retries, lastErr,
       kana: kanaSeen.size, site: settings?.site, api: { tr: 'Translator' in self, det: 'LanguageDetector' in self, hl: !!highlight, secure: self.isSecureContext } };
