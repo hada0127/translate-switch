@@ -29,6 +29,11 @@ test('templates: standalone polyglot, collision-free payload and Chrome registra
   assert.ok(assembled.includes(hostText));
 });
 
+test('installer: uninstall removes the registry tree without prompts and reports the failed operation', () => {
+  assert.ok(installText.includes('Remove-Item -LiteralPath $key -Recurse -Force'));
+  assert.match(installText, /catch \{\s+if \(\$Uninstall\) \{\s+Write-Output 'Translate Switch removal failed\.'\s+\} else \{\s+Write-Output 'Translate Switch installation failed\.'\s+\}\s+exit 1/);
+});
+
 test('host: binary framing, EOF/tree cleanup and exact isolation template', () => {
   for (const text of ['OpenStandardInput()', 'OpenStandardOutput()', 'Read-Exact 4', 'ToUInt32($header, 0)', 'GetBytes([uint32]$body.Length)', 'ReadAsync($eofBuffer, 0, 1)', 'WaitForExit(1000)', '[CliJob]::Stop($script:job)', 'AssignProcessToJobObject(job, info.process)', 'ResumeThread(info.thread)', 'TerminateJobObject(job, 1)', 'finally {\n    Cleanup', "'ANTHROPIC_API_KEY', 'CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_PLUGIN_DIRS'", "'CLAUDE_CODE_*'", "'ORCA_*'", '$psi.EnvironmentVariables.Remove($key)', "'.local\\bin'", "'npm'", "'Programs'", '"os=win32`n"']) {
     assert.ok(hostText.includes(text), text);

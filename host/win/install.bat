@@ -13,7 +13,7 @@ $key = 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.translateswitch.cl
 $stage = $null
 try {
     if ($Uninstall) {
-        if (Test-Path -LiteralPath $key) { Remove-Item -LiteralPath $key -Force }
+        if (Test-Path -LiteralPath $key) { Remove-Item -LiteralPath $key -Recurse -Force }
         if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force }
         Write-Output 'Translate Switch CLI host removed.'
         exit 0
@@ -78,7 +78,11 @@ __HOST_PAYLOAD__
     Write-Output 'Translate Switch CLI host installed (Chrome).'
     Write-Output ($utf8.GetString([Convert]::FromBase64String($message.infoB64)))
 } catch {
-    Write-Output 'Translate Switch installation failed.'
+    if ($Uninstall) {
+        Write-Output 'Translate Switch removal failed.'
+    } else {
+        Write-Output 'Translate Switch installation failed.'
+    }
     exit 1
 } finally {
     if ($stage -and (Test-Path -LiteralPath $stage)) { Remove-Item -LiteralPath $stage -Recurse -Force }
