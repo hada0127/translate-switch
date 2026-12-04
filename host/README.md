@@ -22,6 +22,28 @@ CODEX=/absolute/path/to/codex
 
 호스트는 저장된 실행 파일을 먼저 사용하고, 없으면 `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin` 순서로 찾는다. CLI 위치가 바뀌면 설치를 다시 실행한다. 설치 마지막에 호스트 자체 `probe`를 호출해 찾은 경로·버전을 표시한다. probe는 설치·경로·버전만 확인하며 로그인이나 도구 격리를 검사하지 않는다. 버전 호출은 CLI당 최대 10초다.
 
+## Windows 설치·제거
+
+옵션 페이지에서 받은 조립된 단일 `translate-switch-install-win.bat`를 더블클릭한다. 저장소의 `host/win/install.bat`는 템플릿이므로 그대로 실행하지 않는다. Windows PowerShell 5.1을 사용하며 별도 런타임 설치는 필요 없다. SmartScreen 경고가 표시될 수 있다. 제거는 명령 프롬프트에서 실행한다.
+
+```bat
+translate-switch-install-win.bat -Uninstall
+```
+
+설치 위치는 `%LOCALAPPDATA%\TranslateSwitch\`이며 `host.ps1`, 2줄짜리 `host.bat`, `cli-paths.env`, `host.log`, `tmp\`, `com.translateswitch.cli.json`을 둔다. Chrome 등록은 `HKCU\Software\Google\Chrome\NativeMessagingHosts\com.translateswitch.cli` 기본값에 매니페스트 절대경로를 저장한다. 설치는 멱등이며 제거는 이 키와 설치 폴더를 지운다. 설치 마지막에 probe로 경로·버전만 표시한다.
+
+CLI 경로는 설치 시 `Get-Command`로 `.exe`, npm `.cmd`, `.bat` 순서로 찾는다. 호스트는 `cli-paths.env`의 `CLAUDE=`, `CODEX=` 절대경로를 먼저 사용하고, 없으면 `%USERPROFILE%\.local\bin`, `%APPDATA%\npm`, `%LOCALAPPDATA%\Programs\*`를 찾는다. 경로 파일은 실행하지 않고 데이터로만 읽는다. `.cmd`/`.bat`는 `cmd.exe /d /s /c`로 실행한다. 격리 인자·프롬프트·응답 봉투는 아래 macOS 계약과 같고 probe의 OS 값은 `os=win`이다. PowerShell 5.1의 .NET Framework에서는 `ProcessStartInfo.EnvironmentVariables.Remove()`로 지정 환경 변수를 제거한다.
+
+Windows 로그도 시각·엔진·종료코드·고정 종류 4필드만 기록한다. stderr 원문은 요청 임시 폴더에서만 분류하고 지운다. 바이너리 stdin/stdout을 직접 읽고 쓰며 응답 수신까지 stdin을 유지해야 한다. EOF는 `ReadAsync`로 감시하고 1초 간격으로 CLI 종료·타임아웃을 확인한다. 타임아웃·단절에서는 `taskkill /PID /T /F`, `WaitForExit()`, 임시 폴더 삭제를 한다. 단절 정리 기준은 8초다.
+
+`finally`는 정상·타임아웃·감지한 단절의 정리를 맡는다. 호스트 자체 강제 종료에서는 실행을 보장하지 않는다. 다음 요청·probe 기동이 1시간 지난 tmp 항목만 지우며 고아 CLI 프로세스 회수는 **UNVERIFIED**다. Windows의 BAT 폴리글랏 실행·Chrome의 BAT 호스트 기동·바이너리 stdout·npm shim 인자 전달·`ReadAsync` EOF 감지는 **UNVERIFIED**이며 T8에서 실제 Windows로 확인해야 한다.
+
+```sh
+node --test test/host-win.test.mjs
+```
+
+정적 템플릿 검사는 모든 OS에서 실행한다. PowerShell 구문 검사는 `pwsh` 또는 Windows PowerShell이 없으면 skip한다. 가짜 CLI 실행·설치 검사는 Windows에서만 실행하며 임시 HOME·USERPROFILE·APPDATA·LOCALAPPDATA를 사용하고 레지스트리 명령은 임시 파일 경로로 치환한다. 실제 Chrome 등록·probe는 별도 검증이 필요하다.
+
 ## 프레이밍과 수명
 
 호스트 이름은 `com.translateswitch.cli`, 버전은 `1.0.0`이다. macOS 내장 `/bin/bash` 3.2로 실행하며 외부 Node/Python 런타임은 필요 없다. 요청 1개에 응답 1개를 보낸 뒤 exit 0으로 종료한다. stdout에는 프레임 이외의 바이트를 쓰지 않는다.
