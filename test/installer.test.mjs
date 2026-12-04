@@ -69,6 +69,7 @@ test('CLI permission is requested in the click before storing; probe follows sav
   const pending = radios[1].change();
   assert.equal(events[0], 'request');
   await pending;
+  await new Promise(setImmediate);
   assert.deepEqual(events.slice(0, 3), ['request', 'set:claude', 'gw-cli-probe']);
   assert.equal(radios[1].checked, true);
   assert.equal(get('modelSection').hidden, true);
@@ -163,4 +164,23 @@ test('real mac single-file installation and removal in temporary HOME', { skip: 
     assert.equal(fs.existsSync(manifest), false);
     assert.equal(fs.existsSync(path.join(base, 'TranslateSwitch')), false);
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});
+
+test('engine selection unlocks while probe is pending and ignores its late result', async () => {
+  let resolve;
+  const probe = new Promise(r => { resolve = r; });
+  const { events, radios, get } = optionContext({ probe });
+  radios[1].checked = true;
+  await radios[1].change();
+  assert.ok(events.includes('gw-cli-probe'));
+  assert.ok(radios.every(r => !r.disabled));
+  radios[0].checked = true;
+  await radios[0].change();
+  assert.ok(events.includes('set:builtin'));
+  assert.ok(events.includes('remove'));
+  resolve({ ok: false, kind: 'noHost' });
+  await new Promise(setImmediate);
+  assert.equal(get('cliPanel').hidden, true);
+  assert.equal(get('cliStatus').textContent, 'cliWorking');
+  assert.equal(get('cliStatus').children.length, 0);
 });

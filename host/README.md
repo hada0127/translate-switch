@@ -32,9 +32,9 @@ translate-switch-install-win.bat -Uninstall
 
 설치 위치는 `%LOCALAPPDATA%\TranslateSwitch\`이며 `host.ps1`, 2줄짜리 `host.bat`, `cli-paths.env`, `host.log`, `tmp\`, `com.translateswitch.cli.json`을 둔다. Chrome 등록은 `HKCU\Software\Google\Chrome\NativeMessagingHosts\com.translateswitch.cli` 기본값에 매니페스트 절대경로를 저장한다. 설치는 멱등이며 제거는 이 키와 설치 폴더를 지운다. 설치 마지막에 probe로 경로·버전만 표시한다.
 
-CLI 경로는 설치 시 `Get-Command`로 `.exe`, npm `.cmd`, `.bat` 순서로 찾는다. 호스트는 `cli-paths.env`의 `CLAUDE=`, `CODEX=` 절대경로를 먼저 사용하고, 없으면 `%USERPROFILE%\.local\bin`, `%APPDATA%\npm`, `%LOCALAPPDATA%\Programs\*`를 찾는다. 경로 파일은 실행하지 않고 데이터로만 읽는다. `.cmd`/`.bat`는 `cmd.exe /d /s /c`로 실행한다. 격리 인자·프롬프트·응답 봉투는 아래 macOS 계약과 같고 probe의 OS 값은 `os=win`이다. PowerShell 5.1의 .NET Framework에서는 `ProcessStartInfo.EnvironmentVariables.Remove()`로 지정 환경 변수를 제거한다.
+CLI 경로는 설치 시 `Get-Command`로 `.exe`, npm `.cmd`, `.bat` 순서로 찾는다. 호스트는 `cli-paths.env`의 `CLAUDE=`, `CODEX=` 절대경로를 먼저 사용하고, 없으면 `%USERPROFILE%\.local\bin`, `%APPDATA%\npm`, `%LOCALAPPDATA%\Programs\*`를 찾는다. 경로 파일은 실행하지 않고 데이터로만 읽는다. `.cmd`/`.bat`는 `cmd.exe /d /s /c`로 실행한다. 격리 인자·프롬프트·응답 봉투는 아래 macOS 계약과 같고 probe의 OS 값은 `os=win32`이다. PowerShell 5.1의 .NET Framework에서는 `ProcessStartInfo.EnvironmentVariables.Remove()`로 지정 환경 변수를 제거한다.
 
-Windows 로그도 시각·엔진·종료코드·고정 종류 4필드만 기록한다. stderr 원문은 요청 임시 폴더에서만 분류하고 지운다. 바이너리 stdin/stdout을 직접 읽고 쓰며 응답 수신까지 stdin을 유지해야 한다. EOF는 `ReadAsync`로 감시하고 1초 간격으로 CLI 종료·타임아웃을 확인한다. 타임아웃·단절에서는 `taskkill /PID /T /F`, `WaitForExit()`, 임시 폴더 삭제를 한다. 단절 정리 기준은 8초다.
+Windows 로그도 시각·엔진·종료코드·고정 종류 4필드만 기록한다. stderr 원문은 요청 임시 폴더에서만 분류하고 지운다. 바이너리 stdin/stdout을 직접 읽고 쓰며 응답 수신까지 stdin을 유지해야 한다. EOF는 `ReadAsync`로 감시하고 1초 간격으로 CLI 종료·타임아웃을 확인한다. CLI는 `CreateProcess(CREATE_SUSPENDED)`로 만든 뒤 Job Object에 넣고 재개한다. 정상 종료·타임아웃·단절 모두 `TerminateJobObject`로 남은 자식까지 종료하고 최대 5초 동안 Job의 활성 프로세스가 0인지 확인한 뒤 임시 폴더를 지운다. 부모가 먼저 종료해도 Job의 자식을 회수하며 stdout/stderr는 파일로 받아 상속된 파이프의 EOF를 무기한 기다리지 않는다. 이 경로의 실제 Windows 실행은 **UNVERIFIED**다. 구현 근거는 [Microsoft Job Objects](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects)다. 단절 정리 기준은 8초다.
 
 `finally`는 정상·타임아웃·감지한 단절의 정리를 맡는다. 호스트 자체 강제 종료에서는 실행을 보장하지 않는다. 다음 요청·probe 기동이 1시간 지난 tmp 항목만 지우며 고아 CLI 프로세스 회수는 **UNVERIFIED**다. Windows의 BAT 폴리글랏 실행·Chrome의 BAT 호스트 기동·바이너리 stdout·npm shim 인자 전달·`ReadAsync` EOF 감지는 **UNVERIFIED**이며 T8에서 실제 Windows로 확인해야 한다.
 
@@ -72,7 +72,7 @@ The following JSON request has a "prompt" field containing your instructions and
 {"v":1,"ok":true,"engine":"probe","host":"1.0.0","infoB64":"..."}
 ```
 
-`stdoutB64`는 Claude stdout 전체 또는 Codex `-o` 결과 파일의 base64다. 원본 결과가 700 KiB를 초과하면 `tooLarge`를 반환한다. 오류 종류는 `noCli`, `cliError`, `timeout`, `notLoggedIn`, `tooLarge`이며 자유 텍스트 오류를 응답에 넣지 않는다. `infoB64`를 디코딩하면 `os=mac`, `claude=`, `claudeVersion=`, `codex=`, `codexVersion=` 줄이 나온다. CLI가 없으면 경로·버전 값이 빈 문자열이다.
+`stdoutB64`는 Claude stdout 전체 또는 Codex `-o` 결과 파일의 base64다. 원본 결과가 700 KiB를 초과하면 `tooLarge`를 반환한다. 오류 종류는 `noCli`, `cliError`, `timeout`, `notLoggedIn`, `tooLarge`이며 자유 텍스트 오류를 응답에 넣지 않는다. `infoB64`를 디코딩하면 `os=darwin`, `claude=`, `claudeVersion=`, `codex=`, `codexVersion=` 줄이 나온다. CLI가 없으면 경로·버전 값이 빈 문자열이다.
 
 **요청 처리 중 stdin이 닫히면 취소로 보고 응답 없이 종료한다.** 수동 호출과 테스트도 응답 프레임을 모두 받을 때까지 stdin을 열어 둬야 한다. 프레임만 쓰고 즉시 파이프를 닫는 호출은 취소다. EOF 감시는 T0에서 확인한 백그라운드 리더 방식이며 감시 간격은 1초다.
 

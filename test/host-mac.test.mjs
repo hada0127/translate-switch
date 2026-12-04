@@ -1,4 +1,5 @@
 import test from 'node:test';
+import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -157,6 +158,12 @@ mac('(f) probe reports path/version, missing CLI is empty; stale tmp is reclaime
   const past = new Date(Date.now() - 7200000); await fs.utimes(stale, past, past);
   let msg = response(await launch(f, request('probe', 60)).done);
   let info = Buffer.from(msg.infoB64, 'base64').toString();
+  const relay = vm.createContext({ TextDecoder, Uint8Array, atob });
+  vm.runInContext(await fs.readFile(new URL('../cli.js', import.meta.url), 'utf8'), relay);
+  relay.gwCliNative = async () => msg;
+  const parsed = await relay.gwCliProbe();
+  assert.equal(parsed.ok, true); assert.equal(parsed.os, 'darwin');
+  assert.equal(parsed.claude.path, f.cli); assert.equal(parsed.claude.version, info.split('\n').find(line => line.startsWith('claudeVersion=')).slice('claudeVersion='.length));
   assert.equal(msg.host, '1.0.0'); assert.ok(info.includes(`claude=${f.cli}\nclaudeVersion=fake-cli 1.2.3`));
   assert.ok(info.includes(`codex=${f.cli}\ncodexVersion=fake-cli 1.2.3`));
   assert.deepEqual(await fs.readdir(path.join(f.dir, 'tmp')), ['recent']);
@@ -164,7 +171,7 @@ mac('(f) probe reports path/version, missing CLI is empty; stale tmp is reclaime
   await fs.writeFile(path.join(f.dir, 'cli-paths.env'), 'CLAUDE=\nCODEX=\n');
   msg = response(await launch(f, request('probe', 60)).done);
   info = Buffer.from(msg.infoB64, 'base64').toString();
-  assert.equal(info, 'os=mac\nclaude=\nclaudeVersion=\ncodex=\ncodexVersion=\n');
+  assert.equal(info, 'os=darwin\nclaude=\nclaudeVersion=\ncodex=\ncodexVersion=\n');
   await emptyTmp(f);
 });
 mac('(g) multibyte request and fragmented header/body preserve byte lengths', async t => {

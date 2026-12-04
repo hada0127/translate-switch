@@ -17,8 +17,6 @@ function context(reply = (m) => ({ ok: true, items: m.lines.map((line) => ({ t: 
   const messages = [], timers = new Map(), warnings = [];
   let id = 0, token = 0;
   const c = vm.createContext({ settings: { engine: 'claude', site: { source: 'ja', target: 'ko' } },
-    CLI_FATAL: new Set(['noPermission', 'noHost', 'noCli', 'notLoggedIn']),
-    CLI_MSG: { noPermission: 'cliNoPermission', noHost: 'cliNoHost', noCli: 'cliNoCli', notLoggedIn: 'cliNotLoggedIn' },
     CLI_MAX_LINE: 4000, CACHE_MAX: 3000, cliLang: new Map(), cliLongWarned: false,
     cache: new Map(), on: true, gen: 1, releaseEpoch: 0, RE: /./,
     crypto: { getRandomValues: () => ({ join: () => `owner-${++token}` }) }, Uint32Array,
@@ -28,7 +26,7 @@ function context(reply = (m) => ({ ok: true, items: m.lines.map((line) => ({ t: 
     sourceOf: async () => ({ lang: 'ja', sure: true }),
     remember(k, v) { c.cache.set(k, v); },
   });
-  vm.runInContext(common, c);
+  vm.runInContext(slice('  const CLI_FATAL', '  const CLI_MAX_LINE').replace('const CLI_FATAL', 'var CLI_FATAL').replace('const CLI_MSG', 'var CLI_MSG') + common, c);
   c.translators = c.gwSlots();
   vm.runInContext(cliSource + slice('  function getTranslator(', '  function getDetector()'), c);
   return { c, messages, timers, warnings, async flush() {
@@ -262,3 +260,54 @@ test('destroy immediately after a full flush prevents its deferred send', async 
   tl.destroy(); await result; await tick();
   same(h.messages, [{ type: 'gw-cli-cancel', owner: tl.owner }]);
 });
+
+for (const [kind, key] of Object.entries({ cliError: 'cliError', timeout: 'cliTimeout', badOutput: 'cliBadOutput', badInput: 'cliBadOutput' })) {
+  test(`${kind} exhaustion displays the localized CLI message and preserves built-in errors`, () => {
+    const h = drainContext(kind);
+    h.c.t = k => `localized:${k}`;
+    h.c.retries = 2;
+    h.c.onDrain();
+    same(h.alerts, [`localized:${key}`]);
+    h.c.settings.engine = 'builtin';
+    h.c.failed = [{ isConnected: true }];
+    h.c.onDrain();
+    same(h.alerts, [`localized:${key}`, `Error: ${kind}`]);
+  });
+}
+
+for (const kind of ['noHost', 'noCli', 'notLoggedIn']) {
+  for (const switchEngine of [false, true]) test(`${kind} recovery survives enable/work/drain${switchEngine ? ' after engine change' : ''}`, async () => {
+    let failing = true;
+    const h = context(m => m.type === 'gw-cli-cancel' ? { ok: true, dropped: 0 }
+      : failing ? { ok: false, kind } : { ok: true, items: m.lines.map(() => ({ t: '번역', l: 'ja' })) });
+    const node = worker(h.c, Array.from({ length: 40 }, (_, i) => `line${i}`).join('\n'));
+    const alerts = [];
+    Object.assign(h.c, { on: false, torn: false, draining: false, observer: {}, roots: new Set(), workers: 0, releaseWanted: false,
+      hideTimer: 0, scanTimer: 0, failedPairs: new Set(), held: [], highlight: null, ranges: new Map(),
+      isTop: true, retries: 0, released: 0, t: k => k, syncVisibility() {}, status() {},
+      applyPill() {}, broadcast() {}, scanShadows() {}, hideTip() {}, unmark() {}, pillLabel() { return ''; },
+      collect() { return [node]; }, enqueue(nodes) { h.c.queue.push(...nodes); },
+      releaseAll() { h.c.translators.releaseAll(); }, alertBox: s => alerts.push(s),
+    });
+    vm.runInContext(drainSource + slice('  async function enable()', '  // ── 같은 출처 하위 프레임'), h.c);
+    await h.c.enable();
+    await h.c.work(h.c.gen);
+    assert.equal(h.c.lastErr.kind, kind);
+    h.c.onDrain();
+    assert.equal(h.c.on, false);
+    same(alerts, [h.c.CLI_MSG[kind]]);
+    failing = false;
+    if (switchEngine) h.c.settings.engine = 'codex';
+    // Also exercise enable's reset independently of disable's reset.
+    h.c.lastErr = { kind };
+    await h.c.enable();
+    assert.equal(h.c.lastErr, null);
+    await h.c.work(h.c.gen);
+    h.c.onDrain();
+    assert.equal(h.c.on, true);
+    assert.equal(node.nodeValue, Array(40).fill('번역').join('\n'));
+    assert.equal(h.c.done.size, 1);
+    assert.equal(alerts.length, 1);
+    h.c.disable();
+  });
+}

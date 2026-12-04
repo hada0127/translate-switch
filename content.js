@@ -477,7 +477,9 @@
         // 재시도해도 실패가 남음 — 대부분 실패면 조용히 넘기지 않고 실제 오류 문구를 보여 준다(원인 파악용).
         const n = failed.length;
         failed = [];
-        if (isTop && n >= done.size) alertBox(`${lastErr.name || 'Error'}: ${lastErr.message}`);
+        if (isTop && n >= done.size) alertBox(settings?.engine && settings.engine !== 'builtin'
+          ? t(CLI_MSG[lastErr.kind] || 'cliError')
+          : `${lastErr.name || 'Error'}: ${lastErr.message}`);
       }
       if (waitingDetect.length || waiting.length) {
         const pend = waitingDetect.splice(0);
@@ -734,6 +736,7 @@
     if (suspended || document.hidden) { deferredEnable = true; return; }
     if (!settings) { wantOn = true; return; }
     if (on || !settings.site) return;
+    lastErr = null;
     on = true;
     initializing = true;
     const myGen = ++gen;
@@ -821,6 +824,7 @@
     waiting = [];
     waitingDetect = [];
     failed = [];
+    lastErr = null;
     retries = 0;
     cache.clear(); // 번역 결과는 메모리에만 있고, 끄면 바로 비운다
     releaseAll();

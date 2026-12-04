@@ -11,8 +11,7 @@ $dir = $PSScriptRoot
 $tmpRoot = Join-Path $dir 'tmp'
 $work = $null
 $script:cli = $null
-$script:copies = @()
-$script:files = @()
+$script:job = [IntPtr]::Zero
 $script:disconnected = $false
 $engine = '-'
 $inputStream = [Console]::OpenStandardInput()
@@ -39,14 +38,11 @@ function Send-Message($message) {
     $outputStream.Flush()
 }
 function Stop-Cli {
+    if ($script:job -ne [IntPtr]::Zero) {
+        [CliJob]::Stop($script:job)
+        $script:job = [IntPtr]::Zero
+    }
     if ($null -ne $script:cli) {
-        if (-not $script:cli.HasExited) {
-            & "$env:SystemRoot\System32\taskkill.exe" /PID $script:cli.Id /T /F *> $null
-        }
-        $script:cli.WaitForExit()
-        foreach ($copy in $script:copies) { $copy.GetAwaiter().GetResult() }
-        foreach ($file in $script:files) { $file.Dispose() }
-        $script:copies = @(); $script:files = @()
         $script:cli.Dispose(); $script:cli = $null
     }
 }
@@ -88,10 +84,6 @@ function Start-Cli([string]$binary, [string[]]$cliArgs, [string]$prompt) {
     $psi.UseShellExecute = $false
     $psi.CreateNoWindow = $true
     $psi.WorkingDirectory = $work
-    $psi.RedirectStandardInput = $true
-    $psi.RedirectStandardOutput = $true
-    $psi.RedirectStandardError = $true
-    $psi.StandardInputEncoding = $utf8
     foreach ($key in @($psi.EnvironmentVariables.Keys)) {
         if ($key -in @('ANTHROPIC_API_KEY', 'CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_PLUGIN_DIRS') -or $key -like 'CLAUDE_CODE_*' -or $key -like 'ORCA_*') { $psi.EnvironmentVariables.Remove($key) }
     }
@@ -104,24 +96,15 @@ function Start-Cli([string]$binary, [string[]]$cliArgs, [string]$prompt) {
         $psi.FileName = $binary
         $psi.Arguments = $arguments
     }
-    $script:cli = New-Object System.Diagnostics.Process
-    $script:cli.StartInfo = $psi
-    [void]$script:cli.Start()
-    $script:files = @([IO.File]::Create((Join-Path $work 'out.raw')), [IO.File]::Create((Join-Path $work 'err.txt')))
-    $script:copies = @($script:cli.StandardOutput.BaseStream.CopyToAsync($script:files[0]), $script:cli.StandardError.BaseStream.CopyToAsync($script:files[1]))
-    $script:write = $script:cli.StandardInput.WriteAsync($prompt)
-    $script:inputClosed = $false
+    $inputFile = Join-Path $work 'in.txt'
+    [IO.File]::WriteAllText($inputFile, $prompt, $utf8)
+    $script:cli = [CliJob]::Start($psi, $inputFile, (Join-Path $work 'out.raw'), (Join-Path $work 'err.txt'), [ref]$script:job)
 }
 function Monitor-Cli([int]$limit) {
     $timer = [Diagnostics.Stopwatch]::StartNew()
     do {
         Check-Disconnect
         if ($script:disconnected) { return 'disconnect' }
-        if (-not $script:inputClosed -and $script:write.IsCompleted) {
-            $script:write.GetAwaiter().GetResult()
-            $script:cli.StandardInput.Close()
-            $script:inputClosed = $true
-        }
         if ($script:cli.HasExited) { return 'exited' }
         if ($timer.Elapsed.TotalSeconds -ge $limit) { return 'timeout' }
         [void]$script:cli.WaitForExit(1000)
@@ -129,10 +112,115 @@ function Monitor-Cli([int]$limit) {
 }
 
 try {
+
     [void][IO.Directory]::CreateDirectory($tmpRoot)
     Get-ChildItem -LiteralPath $tmpRoot -Force | Where-Object { $_.LastWriteTimeUtc -lt [DateTime]::UtcNow.AddHours(-1) } | Remove-Item -Recurse -Force
     $work = Join-Path $tmpRoot ('req.' + [Guid]::NewGuid().ToString('N'))
     [void][IO.Directory]::CreateDirectory($work)
+    # PowerShell 5.1's built-in C# compiler also keeps temporary files here.
+    $savedTemp = $env:TEMP; $savedTmp = $env:TMP
+    try {
+        $env:TEMP = $work; $env:TMP = $work
+# A suspended root cannot spawn children before assignment. Descendants remain in
+# the job after the root exits. File-backed stdio avoids inherited-pipe EOF waits.
+# Win32 contract: learn.microsoft.com/windows/win32/procthread/job-objects
+Add-Type -TypeDefinition @"
+using System;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.IO;
+using System.ComponentModel;
+public static class CliJob {
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct Startup {
+        public int cb; public string reserved, desktop, title;
+        public int x, y, width, height, charsX, charsY, fill, flags;
+        public short show, reservedSize; public IntPtr reservedBytes, input, output, error;
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    struct ProcessInfo { public IntPtr process, thread; public int pid, tid; }
+    [StructLayout(LayoutKind.Sequential)]
+    struct Accounting {
+        public long user, kernel, periodUser, periodKernel;
+        public uint faults, total, active, terminated;
+    }
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern IntPtr CreateJobObject(IntPtr attributes, string name);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool AssignProcessToJobObject(IntPtr job, IntPtr process);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool TerminateJobObject(IntPtr job, uint code);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool QueryInformationJobObject(IntPtr job, int info, out Accounting data, int size, IntPtr length);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool CreateProcess(string application, StringBuilder command, IntPtr pa, IntPtr ta,
+        bool inherit, uint flags, IntPtr environment, string cwd, ref Startup startup, out ProcessInfo info);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool SetHandleInformation(IntPtr handle, uint mask, uint flags);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern uint ResumeThread(IntPtr thread);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool TerminateProcess(IntPtr process, uint code);
+    [DllImport("kernel32.dll")]
+    static extern bool CloseHandle(IntPtr handle);
+    static void Check(bool ok) { if (!ok) throw new Win32Exception(); }
+    public static Process Start(ProcessStartInfo psi, string input, string output, string error, out IntPtr job) {
+        job = CreateJobObject(IntPtr.Zero, null);
+        Check(job != IntPtr.Zero);
+        ProcessInfo info = new ProcessInfo();
+        IntPtr environment = IntPtr.Zero;
+        try {
+            var keys = new System.Collections.Generic.List<string>();
+            foreach (string key in psi.EnvironmentVariables.Keys) keys.Add(key);
+            keys.Sort(StringComparer.OrdinalIgnoreCase);
+            var block = new StringBuilder();
+            foreach (string key in keys) block.Append(key).Append('=').Append(psi.EnvironmentVariables[key]).Append('\0');
+            block.Append('\0');
+            environment = Marshal.StringToHGlobalUni(block.ToString());
+            using (var stdin = File.OpenRead(input))
+            using (var stdout = File.Create(output))
+            using (var stderr = File.Create(error)) {
+                var si = new Startup(); si.cb = Marshal.SizeOf(si); si.flags = 0x100; // STARTF_USESTDHANDLES
+                si.input = stdin.SafeFileHandle.DangerousGetHandle();
+                si.output = stdout.SafeFileHandle.DangerousGetHandle();
+                si.error = stderr.SafeFileHandle.DangerousGetHandle();
+                foreach (var handle in new [] { si.input, si.output, si.error }) Check(SetHandleInformation(handle, 1, 1));
+                // CREATE_SUSPENDED | CREATE_UNICODE_ENVIRONMENT | CREATE_NO_WINDOW
+                Check(CreateProcess(psi.FileName, new StringBuilder("\"" + psi.FileName + "\" " + psi.Arguments),
+                    IntPtr.Zero, IntPtr.Zero, true, 0x08000404, environment, psi.WorkingDirectory, ref si, out info));
+                Check(AssignProcessToJobObject(job, info.process));
+                var process = Process.GetProcessById(info.pid);
+                // Retain a process handle even when the root exits immediately after resume.
+                var processHandle = process.Handle;
+                Check(ResumeThread(info.thread) != UInt32.MaxValue);
+                return process;
+            }
+        } catch {
+            if (info.process != IntPtr.Zero) TerminateProcess(info.process, 1);
+            CloseHandle(job); job = IntPtr.Zero;
+            throw;
+        } finally {
+            if (environment != IntPtr.Zero) Marshal.FreeHGlobal(environment);
+            if (info.thread != IntPtr.Zero) CloseHandle(info.thread);
+            if (info.process != IntPtr.Zero) CloseHandle(info.process);
+        }
+    }
+    public static void Stop(IntPtr job) {
+        Check(TerminateJobObject(job, 1));
+        var timer = Stopwatch.StartNew();
+        while (true) {
+            Accounting data;
+            Check(QueryInformationJobObject(job, 1, out data, Marshal.SizeOf(typeof(Accounting)), IntPtr.Zero));
+            if (data.active == 0) { CloseHandle(job); return; }
+            if (timer.ElapsedMilliseconds >= 5000) throw new TimeoutException();
+            System.Threading.Thread.Sleep(20);
+        }
+    }
+}
+"@
+    } finally { $env:TEMP = $savedTemp; $env:TMP = $savedTmp }
+
     $header = Read-Exact 4
     $length = [BitConverter]::ToUInt32($header, 0)
     if ($length -eq 0 -or $length -gt 1048576) { Log-Result -1 'badLength'; exit 0 }
@@ -155,7 +243,7 @@ try {
     $claude = Find-Cli $paths.CLAUDE 'claude'
     $codex = Find-Cli $paths.CODEX 'codex'
     if ($engine -eq 'probe') {
-        $info = "os=win`n"
+        $info = "os=win32`n"
         foreach ($name in @('claude', 'codex')) {
             $binary = if ($name -eq 'claude') { $claude } else { $codex }
             $version = ''

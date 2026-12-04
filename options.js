@@ -252,7 +252,7 @@ for (const radio of engineRadios()) radio.addEventListener('change', async () =>
     engine = next;
     paintEngine();
     if (next === 'builtin') { ++probeSeq; await chrome.permissions.remove({ permissions: ['nativeMessaging'] }); }
-    else await checkCli();
+    else void checkCli();
     flash(t('saved'));
   } catch { flash(t('saveFailed')); }
   finally { engineBusy = false; paintEngine(); }

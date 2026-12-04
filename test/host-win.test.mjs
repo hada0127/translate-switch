@@ -1,4 +1,5 @@
 import test from 'node:test';
+import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
@@ -29,7 +30,7 @@ test('templates: standalone polyglot, collision-free payload and Chrome registra
 });
 
 test('host: binary framing, EOF/tree cleanup and exact isolation template', () => {
-  for (const text of ['OpenStandardInput()', 'OpenStandardOutput()', 'Read-Exact 4', 'ToUInt32($header, 0)', 'GetBytes([uint32]$body.Length)', 'ReadAsync($eofBuffer, 0, 1)', 'WaitForExit(1000)', '/PID $script:cli.Id /T /F', 'finally {\n    Cleanup', "'ANTHROPIC_API_KEY', 'CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_PLUGIN_DIRS'", "'CLAUDE_CODE_*'", "'ORCA_*'", '$psi.EnvironmentVariables.Remove($key)', "'.local\\bin'", "'npm'", "'Programs'", '"os=win`n"']) {
+  for (const text of ['OpenStandardInput()', 'OpenStandardOutput()', 'Read-Exact 4', 'ToUInt32($header, 0)', 'GetBytes([uint32]$body.Length)', 'ReadAsync($eofBuffer, 0, 1)', 'WaitForExit(1000)', '[CliJob]::Stop($script:job)', 'AssignProcessToJobObject(job, info.process)', 'ResumeThread(info.thread)', 'TerminateJobObject(job, 1)', 'finally {\n    Cleanup', "'ANTHROPIC_API_KEY', 'CLAUDE_CONFIG_DIR', 'CLAUDE_CODE_PLUGIN_DIRS'", "'CLAUDE_CODE_*'", "'ORCA_*'", '$psi.EnvironmentVariables.Remove($key)', "'.local\\bin'", "'npm'", "'Programs'", '"os=win32`n"']) {
     assert.ok(hostText.includes(text), text);
   }
   assert.ok(hostText.includes("@('-p', '--tools', '', '--setting-sources', '', '--strict-mcp-config', '--mcp-config', '{\"mcpServers\":{}}', '--disable-slash-commands', '--no-session-persistence', '--output-format', 'json', '--model', $CLAUDE_MODEL)"));
@@ -80,10 +81,19 @@ process.stdin.on('end', () => {
   const mode = ${JSON.stringify(mode)};
   const clean = !Object.keys(process.env).some(k => k === 'ANTHROPIC_API_KEY' || k === 'CLAUDE_CONFIG_DIR' || k === 'CLAUDE_CODE_PLUGIN_DIRS' || k.startsWith('CLAUDE_CODE_') || k.startsWith('ORCA_'));
   fs.writeFileSync(${JSON.stringify(path.join(root, 'observed.json'))}, JSON.stringify({ args, prompt, clean, cwd: process.cwd() }));
-  if (mode === 'tree') {
+  if (mode === 'tree' || mode.startsWith('orphan-')) {
     process.on('SIGTERM', () => {});
-    const child = spawn('cmd.exe', ['/d', '/s', '/c', '\"\"' + process.execPath + '\" \"' + ${JSON.stringify(path.join(root, 'tree-child.cjs'))} + '\"\"'], { stdio: 'ignore', windowsVerbatimArguments: true });
+    const child = spawn('cmd.exe', ['/d', '/s', '/c', '\"\"' + process.execPath + '\" \"' + ${JSON.stringify(path.join(root, 'tree-child.cjs'))} + '\"\"'], { stdio: mode === 'orphan-inherit' ? 'inherit' : 'ignore', windowsVerbatimArguments: true });
     fs.writeFileSync(${JSON.stringify(path.join(root, 'pids.json'))}, JSON.stringify([process.pid, child.pid]));
+    if (mode.startsWith('orphan-')) {
+      const ready = setInterval(() => {
+        if (!fs.existsSync(${JSON.stringify(path.join(root, 'grandchild.json'))})) return;
+        clearInterval(ready);
+        process.stdout.write(JSON.stringify({ result: '[{"t":"ok","l":"ja"}]' }));
+        process.exit(0);
+      }, 10);
+      return;
+    }
     setInterval(() => {}, 1000); return;
   }
   if (mode === 'error' || mode === 'auth' || mode === 'exit124') {
@@ -209,6 +219,12 @@ win('(f) probe reports path/version, missing CLI is empty; stale tmp is reclaime
   const past = new Date(Date.now() - 7200000); await fs.utimes(stale, past, past);
   let msg = response(await launch(f, request('probe', 60)).done);
   let info = Buffer.from(msg.infoB64, 'base64').toString();
+  const relay = vm.createContext({ TextDecoder, Uint8Array, atob });
+  vm.runInContext(await fs.readFile(new URL('../cli.js', import.meta.url), 'utf8'), relay);
+  relay.gwCliNative = async () => msg;
+  const parsed = await relay.gwCliProbe();
+  assert.equal(parsed.ok, true); assert.equal(parsed.os, 'win32');
+  assert.equal(parsed.claude.path, f.cli); assert.equal(parsed.claude.version, 'fake-cli 1.2.3');
   assert.equal(msg.host, '1.0.0'); assert.ok(info.includes(`claude=${f.cli}\nclaudeVersion=fake-cli 1.2.3`));
   assert.ok(info.includes(`codex=${f.cli}\ncodexVersion=fake-cli 1.2.3`));
   assert.deepEqual(await fs.readdir(path.join(f.dir, 'tmp')), ['recent']);
@@ -216,7 +232,7 @@ win('(f) probe reports path/version, missing CLI is empty; stale tmp is reclaime
   await fs.writeFile(path.join(f.dir, 'cli-paths.env'), 'CLAUDE=\nCODEX=\n');
   msg = response(await launch(f, request('probe', 60)).done);
   info = Buffer.from(msg.infoB64, 'base64').toString();
-  assert.equal(info, 'os=win\nclaude=\nclaudeVersion=\ncodex=\ncodexVersion=\n');
+  assert.equal(info, 'os=win32\nclaude=\nclaudeVersion=\ncodex=\ncodexVersion=\n');
   await emptyTmp(f);
 });
 win('(g) multibyte request and fragmented header/body preserve byte lengths', async t => {
@@ -289,4 +305,15 @@ win('(k) standalone BAT installs idempotently and uninstalls in isolated user fo
   assert.equal((await command('cmd.exe', ['/d', '/s', '/c', '""' + installer + '" -Uninstall"'], env)).code, 0);
   await assert.rejects(fs.access(installed), { code: 'ENOENT' });
   await assert.rejects(fs.access(fakeRegistry), { code: 'ENOENT' });
+});
+
+for (const mode of ['orphan-inherit', 'orphan-ignore']) win(`parent exits first: ${mode} descendants are killed before response`, async t => {
+  const f = await fixture(t, mode);
+  const started = performance.now();
+  const result = await launch(f, request('claude', 3)).done;
+  assert.equal(response(result).ok, true);
+  const pids = await waitForFile(path.join(f.root, 'pids.json'));
+  pids.push(await waitForFile(path.join(f.root, 'grandchild.json')));
+  await gone(pids); await emptyTmp(f);
+  assert.ok(performance.now() - started < 8000);
 });

@@ -123,7 +123,7 @@ monitor() {
 
 if [ "$ENGINE" = probe ]; then
   : > "$WORK/prompt.txt"
-  INFO='os=mac'
+  INFO='os=darwin'
   for name in claude codex; do
     if [ "$name" = claude ]; then BIN=$CLAUDE; else BIN=$CODEX; fi
     VERSION=""
