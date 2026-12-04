@@ -3,8 +3,7 @@
   "message": "Translate Switch - Přepínač překladu"
  },
  "extDesc": {
-  "message": "Překládá jen zvolený jazyk na zvolených webech. Originál zobrazíte najetím myší.",
-  "description": "(machine-translated)"
+  "message": "Překládá jen zvolený jazyk vestavěným překladačem Chrome přímo v zařízení. ⌘K / Ctrl+K zapne/vypne; najetím myši uvidíte originál."
  },
  "appTitle": {
   "message": "Translate Switch"

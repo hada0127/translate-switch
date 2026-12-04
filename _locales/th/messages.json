@@ -3,8 +3,7 @@
   "message": "Translate Switch - สวิตช์แปลภาษา"
  },
  "extDesc": {
-  "message": "แปลเฉพาะภาษาที่เลือกบนเว็บที่เลือก วางเมาส์เหนือข้อความเพื่อดูต้นฉบับ",
-  "description": "(machine-translated)"
+  "message": "แปลเฉพาะภาษาที่คุณเลือกด้วยตัวแปลในเครื่องของ Chrome กด ⌘K / Ctrl+K เพื่อเปิด/ปิดได้ทันที และชี้เมาส์เพื่อดูต้นฉบับ"
  },
  "appTitle": {
   "message": "Translate Switch"

@@ -3,8 +3,7 @@
   "message": "Translate Switch - Превключвател за превод"
  },
  "extDesc": {
-  "message": "Превежда само избрания език в избраните сайтове. Посочете с мишката за оригинала.",
-  "description": "(machine-translated)"
+  "message": "Превежда само избрания език с вградения преводач на Chrome на устройството. ⌘K / Ctrl+K вкл./изкл.; посочете за оригинала."
  },
  "appTitle": {
   "message": "Translate Switch"

@@ -3,8 +3,7 @@
   "message": "Translate Switch - מתג תרגום"
  },
  "extDesc": {
-  "message": "מתרגם רק את השפה שנבחרה באתרים שנבחרו. להצגת המקור, העבירו את הסמן מעל הטקסט.",
-  "description": "(machine-translated)"
+  "message": "מתרגם רק את השפה שבחרתם בעזרת המתרגם המובנה של Chrome, ישירות במכשיר. ⌘K / Ctrl+K להפעלה ולכיבוי; ריחוף בעכבר מציג את המקור."
  },
  "appTitle": {
   "message": "Translate Switch"

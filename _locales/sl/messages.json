@@ -3,8 +3,7 @@
   "message": "Translate Switch - Stikalo za prevajanje"
  },
  "extDesc": {
-  "message": "Prevaja le izbrani jezik na izbranih straneh. Za izvirnik premaknite kazalec nad besedilo.",
-  "description": "(machine-translated)"
+  "message": "Prevaja le izbrani jezik z vgrajenim prevajalnikom Chrome v napravi. ⌘K / Ctrl+K vklopi in izklopi; pokažite z miško za izvirnik."
  },
  "appTitle": {
   "message": "Translate Switch"

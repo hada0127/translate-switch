@@ -3,8 +3,7 @@
   "message": "Translate Switch - Διακόπτης μετάφρασης"
  },
  "extDesc": {
-  "message": "Μεταφράζει μόνο την επιλεγμένη γλώσσα σε επιλεγμένους ιστοτόπους. Για το πρωτότυπο, περάστε τον δείκτη.",
-  "description": "(machine-translated)"
+  "message": "Μεταφράζει μόνο τη γλώσσα που επιλέγετε με τον μεταφραστή του Chrome στη συσκευή. ⌘K / Ctrl+K εναλλαγή· δείξτε για το πρωτότυπο."
  },
  "appTitle": {
   "message": "Translate Switch"

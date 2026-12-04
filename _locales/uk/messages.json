@@ -3,8 +3,7 @@
   "message": "Translate Switch - Перемикач перекладу"
  },
  "extDesc": {
-  "message": "Перекладає лише вибрану мову на вибраних сайтах. Наведіть курсор, щоб побачити оригінал.",
-  "description": "(machine-translated)"
+  "message": "Перекладає лише вибрану мову вбудованим перекладачем Chrome на пристрої. ⌘K / Ctrl+K — увімк./вимк.; наведіть — побачите оригінал."
  },
  "appTitle": {
   "message": "Translate Switch"

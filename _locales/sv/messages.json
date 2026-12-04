@@ -3,8 +3,7 @@
   "message": "Translate Switch - Översättningsknapp"
  },
  "extDesc": {
-  "message": "Översätter bara valt språk på valda webbplatser. Håll pekaren över texten för att se originalet.",
-  "description": "(machine-translated)"
+  "message": "Översätter bara språket du väljer med Chromes inbyggda översättare på enheten. ⌘K / Ctrl+K slår på/av; hovra för originalet."
  },
  "appTitle": {
   "message": "Translate Switch"
