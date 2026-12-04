@@ -1,4 +1,4 @@
-importScripts('common.js');
+importScripts('common.js', 'cli.js');
 
 const FILES = ['common.js', 'content.js']; // 격리 world(확장 전용 실행 공간)에서 돈다
 const ID = 'gw-content';
@@ -65,6 +65,18 @@ chrome.permissions.onAdded.addListener(async (p) => {
   sync();
 });
 chrome.permissions.onRemoved.addListener(sync);
+
+// Only this extension's content scripts and pages may use the native relay.
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (sender.id !== chrome.runtime.id) return;
+  let result;
+  if (message?.type === 'gw-cli-translate') result = gwCliRequest(message);
+  else if (message?.type === 'gw-cli-cancel') result = gwCliCancel(message.owner);
+  else if (message?.type === 'gw-cli-probe') result = gwCliProbe();
+  else return;
+  Promise.resolve(result).then(sendResponse);
+  return true;
+});
 
 // 범위에 들어온 사이트의 열린 탭에 새로고침 없이 바로 붙인다(content.js 는 두 번 붙어도 한 번만 돈다).
 async function injectOpenTabs(origins) {
