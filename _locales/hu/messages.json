@@ -3,7 +3,8 @@
   "message": "Translate Switch - Fordításkapcsoló"
  },
  "extDesc": {
-  "message": "A Chrome helyben csak a kijelölt nyelvet fordítja a kijelölt oldalakon. Az eredetihez vigye a szöveg fölé az egeret."
+  "message": "Csak a kijelölt nyelvet fordítja a kijelölt oldalakon. Az eredetihez vigye a szöveg fölé az egeret.",
+  "description": "(machine-translated)"
  },
  "appTitle": {
   "message": "Translate Switch"
@@ -12,7 +13,8 @@
   "message": "A Translate Switch beállításai"
  },
  "optionsIntro": {
-  "message": "A Chrome beépített fordítójával csak a weboldal idegen nyelvű szövegét fordítja le. A fordítás ezen a számítógépen történik, így az oldal tartalma soha nem hagyja el a gépet. Az eredeti szöveg megtekintéséhez vigye az egérmutatót a lefordított szöveg fölé."
+  "message": "Csak a weboldal idegen nyelvű szövegét fordítja le. A beépített motorral a fordítás ezen a számítógépen történik, és a tartalom nem hagyja el a gépet; Claude vagy Codex CLI választásakor az oldalszöveget a telepített CLI az Anthropicnak vagy az OpenAI-nak küldi a szolgáltató feltételei szerint. Az eredetihez vigye az egérmutatót a fordítás fölé.",
+  "description": "(machine-translated)"
  },
  "allSites": {
   "message": "Összes webhely"

@@ -3,7 +3,8 @@
   "message": "Translate Switch - Prepínač prekladu"
  },
  "extDesc": {
-  "message": "Chrome v zariadení prekladá iba vybraný jazyk na vybraných weboch. Originál zobrazíte prejdením myšou."
+  "message": "Prekladá iba vybraný jazyk na vybraných weboch. Originál zobrazíte prejdením myšou.",
+  "description": "(machine-translated)"
  },
  "appTitle": {
   "message": "Translate Switch"
@@ -12,7 +13,8 @@
   "message": "Nastavenia Translate Switch"
  },
  "optionsIntro": {
-  "message": "Pomocou vstavaného prekladača v Chrome prekladá iba cudzojazyčný text na webovej stránke. Preklad prebieha v tomto počítači, takže obsah stránky ho nikdy neopustí. Ak chcete zobraziť originál, podržte kurzor nad preloženým textom."
+  "message": "Prekladá iba cudzojazyčný text na webovej stránke. So vstavaným prekladačom preklad prebieha v tomto počítači a obsah ho neopúšťa; ak vyberiete Claude alebo Codex CLI, text sa cez nainštalované CLI odošle spoločnosti Anthropic alebo OpenAI podľa podmienok poskytovateľa. Originál zobrazíte podržaním kurzora nad prekladom.",
+  "description": "(machine-translated)"
  },
  "allSites": {
   "message": "Všetky weby"

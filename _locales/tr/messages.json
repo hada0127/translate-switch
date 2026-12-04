@@ -3,7 +3,8 @@
   "message": "Translate Switch - Çeviri Anahtarı"
  },
  "extDesc": {
-  "message": "Chrome cihazda yalnızca seçtiğiniz sitelerde seçtiğiniz dili çevirir. Aslını görmek için fareyi metnin üzerine getirin."
+  "message": "Yalnızca seçtiğiniz sitelerde seçtiğiniz dili çevirir. Aslını görmek için fareyi metnin üzerine getirin.",
+  "description": "(machine-translated)"
  },
  "appTitle": {
   "message": "Translate Switch"
@@ -12,7 +13,8 @@
   "message": "Translate Switch ayarları"
  },
  "optionsIntro": {
-  "message": "Web sayfalarındaki yalnızca yabancı dildeki metinleri çevirmek için Chrome'un yerleşik çevirmenini kullanır. Çeviri bu bilgisayarda yapılır, sayfa içeriği bilgisayarınızdan dışarı çıkmaz. Özgün metni görmek için fareyle çevrilmiş metnin üzerine gelin."
+  "message": "Web sayfasındaki yalnızca yabancı dildeki metni çevirir. Yerleşik motorla çeviri bu bilgisayarda yapılır ve sayfa içeriği dışarı çıkmaz; Claude veya Codex CLI seçerseniz sayfa metni kurulu CLI üzerinden sağlayıcının koşulları uyarınca Anthropic veya OpenAI'a gönderilir. Aslını görmek için fareyi çevirinin üzerine getirin.",
+  "description": "(machine-translated)"
  },
  "allSites": {
   "message": "Tüm siteler"

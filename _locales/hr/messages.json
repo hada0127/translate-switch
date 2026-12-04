@@ -3,7 +3,8 @@
   "message": "Translate Switch - Prekidač za prijevod"
  },
  "extDesc": {
-  "message": "Chrome na uređaju prevodi samo odabrani jezik na odabranim stranicama. Za izvornik prijeđite mišem preko teksta."
+  "message": "Prevodi samo odabrani jezik na odabranim stranicama. Za izvornik prijeđite mišem preko teksta.",
+  "description": "(machine-translated)"
  },
  "appTitle": {
   "message": "Translate Switch"
@@ -12,7 +13,8 @@
   "message": "Postavke proširenja Translate Switch"
  },
  "optionsIntro": {
-  "message": "Koristi ugrađeni prevoditelj preglednika Chrome za prevođenje samo teksta na stranom jeziku na web-stranici. Prijevod se odvija na ovom računalu, pa sadržaj stranice nikad ne napušta računalo. Prijeđite pokazivačem preko prevedenog teksta da biste vidjeli izvornik."
+  "message": "Prevodi samo tekst na stranom jeziku na web-stranici. Uz ugrađeni prevoditelj prijevod se odvija na ovom računalu i sadržaj ga ne napušta; ako odaberete Claude ili Codex CLI, tekst se putem instaliranog CLI-ja šalje tvrtki Anthropic ili OpenAI prema uvjetima pružatelja usluge. Prijeđite pokazivačem preko prijevoda za izvornik.",
+  "description": "(machine-translated)"
  },
  "allSites": {
   "message": "Sva web-mjesta"

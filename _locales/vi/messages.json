@@ -3,7 +3,8 @@
   "message": "Translate Switch - Công tắc dịch"
  },
  "extDesc": {
-  "message": "Chrome dịch ngay trên thiết bị chỉ ngôn ngữ đã chọn ở trang đã chọn. Di chuột lên chữ để xem bản gốc."
+  "message": "Chỉ dịch ngôn ngữ đã chọn ở trang đã chọn. Di chuột lên chữ để xem bản gốc.",
+  "description": "(machine-translated)"
  },
  "appTitle": {
   "message": "Translate Switch"
@@ -12,7 +13,8 @@
   "message": "Cài đặt Translate Switch"
  },
  "optionsIntro": {
-  "message": "Sử dụng trình dịch tích hợp của Chrome để chỉ dịch văn bản tiếng nước ngoài trên trang web. Bản dịch được xử lý trên máy tính này nên nội dung trang không bao giờ rời khỏi máy. Di chuột lên văn bản đã dịch để xem bản gốc."
+  "message": "Chỉ dịch văn bản tiếng nước ngoài trên trang web. Với công cụ tích hợp, bản dịch được xử lý trên máy tính này và nội dung không rời khỏi máy; nếu chọn Claude hoặc Codex CLI, văn bản được gửi qua CLI đã cài đến Anthropic hoặc OpenAI theo điều khoản của nhà cung cấp. Di chuột lên bản dịch để xem bản gốc.",
+  "description": "(machine-translated)"
  },
  "allSites": {
   "message": "Tất cả trang web"

@@ -3,7 +3,8 @@
   "message": "Translate Switch - Käännöskytkin"
  },
  "extDesc": {
-  "message": "Chrome kääntää laitteella vain valitun kielen valituilla sivuilla. Vie osoitin tekstin päälle nähdäksesi alkuperäisen."
+  "message": "Kääntää vain valitun kielen valituilla sivuilla. Vie osoitin tekstin päälle nähdäksesi alkuperäisen.",
+  "description": "(machine-translated)"
  },
  "appTitle": {
   "message": "Translate Switch"
@@ -12,7 +13,8 @@
   "message": "Translate Switchin asetukset"
  },
  "optionsIntro": {
-  "message": "Kääntää vain verkkosivun vieraskieliset tekstit Chromen sisäisellä kääntäjällä. Käännös tehdään tällä tietokoneella, joten sivun sisältö ei koskaan poistu siltä. Näet alkuperäisen tekstin viemällä osoittimen käännetyn tekstin päälle."
+  "message": "Kääntää vain verkkosivun vieraskieliset tekstit. Sisäistä käännöstoimintoa käytettäessä käännös tehdään tällä tietokoneella eikä sivun sisältö poistu siltä; jos valitset Claude- tai Codex CLI -moottorin, sivun teksti lähetetään asennetun CLI:n kautta Anthropicille tai OpenAI:lle palveluntarjoajan ehtojen mukaisesti. Näet alkuperäisen tekstin viemällä osoittimen käännöksen päälle.",
+  "description": "(machine-translated)"
  },
  "allSites": {
   "message": "Kaikki sivustot"

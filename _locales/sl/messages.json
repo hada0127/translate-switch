@@ -3,7 +3,8 @@
   "message": "Translate Switch - Stikalo za prevajanje"
  },
  "extDesc": {
-  "message": "Chrome v napravi prevaja le izbrani jezik na izbranih straneh. Za izvirnik premaknite kazalec nad besedilo."
+  "message": "Prevaja le izbrani jezik na izbranih straneh. Za izvirnik premaknite kazalec nad besedilo.",
+  "description": "(machine-translated)"
  },
  "appTitle": {
   "message": "Translate Switch"
@@ -12,7 +13,8 @@
   "message": "Nastavitve Translate Switch"
  },
  "optionsIntro": {
-  "message": "Z vgrajenim prevajalnikom v Chrome prevede le besedilo v tujem jeziku na spletni strani. Prevajanje poteka v tem računalniku, zato ga vsebina strani nikoli ne zapusti. Za prikaz izvirnika premaknite kazalec nad prevedeno besedilo."
+  "message": "Prevaja le besedilo v tujem jeziku na spletni strani. Z vgrajenim prevajalnikom prevajanje poteka v tem računalniku in vsebina ga ne zapusti; če izberete Claude ali Codex CLI, se besedilo prek nameščenega CLI pošlje podjetju Anthropic ali OpenAI pod pogoji ponudnika. Za izvirnik premaknite kazalec nad prevod.",
+  "description": "(machine-translated)"
  },
  "allSites": {
   "message": "Vsa spletna mesta"

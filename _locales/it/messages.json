@@ -3,7 +3,8 @@
   "message": "Translate Switch - Interruttore di traduzione"
  },
  "extDesc": {
-  "message": "Chrome traduce sul dispositivo solo la lingua scelta sui siti scelti. Passi il cursore sul testo per vedere l’originale."
+  "message": "Traduce solo la lingua scelta sui siti scelti. Passi il cursore sul testo per vedere l’originale.",
+  "description": "(machine-translated)"
  },
  "appTitle": {
   "message": "Translate Switch"
@@ -12,7 +13,8 @@
   "message": "Impostazioni di Translate Switch"
  },
  "optionsIntro": {
-  "message": "Usa il traduttore integrato di Chrome per tradurre solo il testo in lingua straniera nelle pagine web. La traduzione avviene su questo computer, quindi il contenuto delle pagine non lo lascia mai. Passa il puntatore sul testo tradotto per vedere l'originale."
+  "message": "Traduce solo il testo in lingua straniera di una pagina web. Con il motore integrato, la traduzione avviene su questo computer e il contenuto non lo lascia; scegliendo Claude o Codex CLI, il testo viene inviato tramite la CLI installata ad Anthropic o OpenAI secondo le condizioni del fornitore. Passa il puntatore sulla traduzione per vedere l'originale.",
+  "description": "(machine-translated)"
  },
  "allSites": {
   "message": "Tutti i siti"

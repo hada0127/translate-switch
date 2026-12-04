@@ -3,7 +3,8 @@
   "message": "Translate Switch - Oversettelsesbryter"
  },
  "extDesc": {
-  "message": "Chrome oversetter lokalt bare valgt språk på valgte nettsteder. Hold pekeren over teksten for å se originalen."
+  "message": "Oversetter bare valgt språk på valgte nettsteder. Hold pekeren over teksten for å se originalen.",
+  "description": "(machine-translated)"
  },
  "appTitle": {
   "message": "Translate Switch"
@@ -12,7 +13,8 @@
   "message": "Innstillinger for Translate Switch"
  },
  "optionsIntro": {
-  "message": "Bruker den innebygde oversetteren i Chrome til å oversette bare tekst på fremmede språk på en nettside. Oversettelsen skjer på denne datamaskinen, så sideinnholdet forlater den aldri. Hold pekeren over oversatt tekst for å se originalen."
+  "message": "Oversetter bare tekst på fremmede språk på en nettside. Med den innebygde motoren skjer oversettelsen på denne datamaskinen, og innholdet forlater den ikke; velger du Claude eller Codex CLI, sendes sideteksten via den installerte CLI-en til Anthropic eller OpenAI på leverandørens vilkår. Hold pekeren over oversettelsen for å se originalen.",
+  "description": "(machine-translated)"
  },
  "allSites": {
   "message": "Alle nettsteder"

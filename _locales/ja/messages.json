@@ -3,7 +3,8 @@
   "message": "Translate Switch - 翻訳スイッチ"
  },
  "extDesc": {
-  "message": "Chromeのデバイス内翻訳で、選んだサイトの選んだ言語だけを翻訳します。カーソルを合わせると原文を確認できます。"
+  "message": "選んだサイトの選んだ言語だけを翻訳します。カーソルを合わせると原文を確認できます。",
+  "description": "(machine-translated)"
  },
  "appTitle": {
   "message": "Translate Switch"
@@ -12,7 +13,8 @@
   "message": "Translate Switch の設定"
  },
  "optionsIntro": {
-  "message": "Chrome の内蔵翻訳機能で、ウェブページの外国語のテキストだけを翻訳します。翻訳はこのパソコン上で行われるため、ページの内容が外部に送信されることはありません。翻訳文にカーソルを合わせると原文を確認できます。"
+  "message": "ウェブページの外国語のテキストだけを翻訳します。内蔵エンジンではこのパソコン上で翻訳し、ページの内容が外部に送信されることはありません。Claude または Codex CLI エンジンを選ぶと、インストール済みの CLI を通じてページのテキストが Anthropic または OpenAI に送信され、提供元の規約が適用されます。翻訳文にカーソルを合わせると原文を確認できます。",
+  "description": "(machine-translated)"
  },
  "allSites": {
   "message": "すべてのサイト"

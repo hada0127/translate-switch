@@ -3,7 +3,8 @@
   "message": "Translate Switch - 翻译开关"
  },
  "extDesc": {
-  "message": "使用 Chrome 设备端翻译器，仅在您选择的网站翻译您选择的语言。将鼠标悬停在译文上即可查看原文。"
+  "message": "仅在您选择的网站翻译您选择的语言。将鼠标悬停在译文上即可查看原文。",
+  "description": "(machine-translated)"
  },
  "appTitle": {
   "message": "Translate Switch"
@@ -12,7 +13,8 @@
   "message": "Translate Switch 设置"
  },
  "optionsIntro": {
-  "message": "使用 Chrome 内置翻译器，仅翻译网页中的外语文本。翻译在本机完成，网页内容不会离开本机。将鼠标悬停在译文上即可查看原文。"
+  "message": "仅翻译网页中的外语文本。使用内置引擎时，翻译在本机完成，网页内容不会离开本机；选择 Claude 或 Codex CLI 引擎时，网页文本会通过本机安装的 CLI 发送至 Anthropic 或 OpenAI，并适用该提供商的条款。将鼠标悬停在译文上即可查看原文。",
+  "description": "(machine-translated)"
  },
  "allSites": {
   "message": "所有网站"
