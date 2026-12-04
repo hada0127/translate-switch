@@ -32,6 +32,7 @@ function gwLocalize(root = document) {
 // 받아 둔 모델이 있으면 그것으로, 없으면 언어 감지기로 깨운다(둘 다 클릭이 필요 없다). 실패해도 무시.
 async function gwWarmUp() {
   try {
+    if (await gwEngineGet() !== 'builtin') return;
     if (!('Translator' in self)) return;
     for (const src of GW_LANG_CODES) {
       const tgt = gwBrowserLang();

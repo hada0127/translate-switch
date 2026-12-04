@@ -122,3 +122,16 @@ function gwProbe() {
   }
   return globalThis.__gwTS ? 'legacy' : 'none';
 }
+
+// CLI 엔진은 이 컴퓨터에만 저장한다(다른 PC로 동기화하지 않는다).
+var GW_ENGINES = ['builtin', 'claude', 'codex'];
+var GW_STORE_ID = 'dchebakphhaeinoogimpjaledljpgbah';
+var GW_HOST_NAME = 'com.translateswitch.cli';
+async function gwEngineGet() {
+  const { engine } = await chrome.storage.local.get({ engine: 'builtin' });
+  return GW_ENGINES.includes(engine) ? engine : 'builtin';
+}
+async function gwEngineSet(engine) {
+  if (!GW_ENGINES.includes(engine)) throw new Error('Invalid engine');
+  await chrome.storage.local.set({ engine });
+}

@@ -13,6 +13,27 @@
   <p class="sub" data-i18n="optionsIntro"></p>
 
   <section>
+    <h2 data-i18n="engineTitle"></h2>
+    <div id="engines">
+      <label class="inline"><input type="radio" name="engine" value="builtin" checked> <span data-i18n="engineBuiltin"></span></label>
+      <label class="inline"><input type="radio" name="engine" value="claude"> <span data-i18n="engineClaude"></span></label>
+      <label class="inline"><input type="radio" name="engine" value="codex"> <span data-i18n="engineCodex"></span></label>
+    </div>
+    <p class="hint" data-i18n="engineBuiltinHint"></p>
+    <p class="hint" data-i18n="engineCliHint"></p>
+    <div id="cliPanel" hidden>
+      <div id="cliStatus" role="status" aria-live="polite" style="overflow-wrap:anywhere"></div>
+      <button class="btn" id="cliRecheck" data-i18n="cliRecheck"></button>
+      <p class="hint" data-i18n="cliVerifiedVersions"></p>
+      <h3 data-i18n="cliInstallTitle"></h3>
+      <p id="cliInstallHint" class="hint"></p>
+      <button class="btn" id="cliDownload" data-i18n="cliDownload"></button>
+      <p id="cliInstallCmd" style="overflow-wrap:anywhere"></p>
+      <p id="cliUninstallCmd" style="overflow-wrap:anywhere"></p>
+    </div>
+  </section>
+
+  <section>
     <h2 data-i18n="allSites"></h2>
     <label class="row"><span><span data-i18n="allSitesUse"></span><br><span class="hint" data-i18n="allSitesHint"></span></span><span id="allOn"></span></label>
     <div class="langs"><span data-i18n="source"></span><span id="allSrc"></span><span class="arrow" aria-hidden="true">→</span><span id="allTgt"></span>
@@ -32,7 +53,7 @@
     </div>
   </section>
 
-  <section>
+  <section id="modelSection" hidden>
     <h2 data-i18n="models"></h2>
     <div class="hint" style="margin-bottom:8px" data-i18n="modelsHint"></div>
     <table><tbody id="models"></tbody></table>
@@ -82,6 +103,7 @@
 </main>
 <script src="common.js"></script>
 <script src="ui.js"></script>
+<script src="installer.js"></script>
 <script src="options.js"></script>
 </body>
 </html>

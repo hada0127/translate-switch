@@ -1,13 +1,14 @@
 {
   "manifest_version": 3,
   "name": "__MSG_extName__",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "description": "__MSG_extDesc__",
   "permissions": [
     "storage",
     "scripting",
     "activeTab"
   ],
+  "optional_permissions": ["nativeMessaging"],
   "optional_host_permissions": [
     "*://*/*"
   ],
