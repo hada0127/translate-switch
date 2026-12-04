@@ -7,7 +7,7 @@
   const VERSION = chrome.runtime.getManifest().version;
 
   const CLI_FATAL = new Set(['noPermission', 'noHost', 'noCli', 'notLoggedIn']);
-  const CLI_MSG = { noPermission: 'cliNoPermission', noHost: 'cliNoHost', noCli: 'cliNoCli',
+  const CLI_MSG = { noPermission: 'cliNoPermission', noHost: 'cliNoHostPage', noCli: 'cliNoCli',
     notLoggedIn: 'cliNotLoggedIn', cliError: 'cliError', timeout: 'cliTimeout',
     badOutput: 'cliBadOutput', badInput: 'cliBadOutput' };
   const CLI_MAX_LINE = 4000; // UNVERIFIED: 긴 줄 상한은 실 Chrome QA 에서 확인

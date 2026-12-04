@@ -377,6 +377,9 @@
  "cliNoHost": {
   "message": "The native host is not installed. Download and run the installer below, then check again."
  },
+ "cliNoHostPage": {
+  "message": "The native host is not installed. Download and run the installer from the extension options page, then check again."
+ },
  "cliNoCli": {
   "message": "CLI not found. Install Claude Code or Codex CLI on this computer, then run the host installer again."
  },
