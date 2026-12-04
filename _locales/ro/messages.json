@@ -3,7 +3,8 @@
   "message": "Translate Switch - Comutator de traducere"
  },
  "extDesc": {
-  "message": "Chrome traduce local doar limba aleasă pe site-urile alese. Treceți cursorul peste text pentru a vedea originalul."
+  "message": "Traduce doar limba aleasă pe site-urile alese. Treceți cursorul peste text pentru a vedea originalul.",
+  "description": "(machine-translated)"
  },
  "appTitle": {
   "message": "Translate Switch"
@@ -12,7 +13,8 @@
   "message": "Setări Translate Switch"
  },
  "optionsIntro": {
-  "message": "Folosește traducătorul integrat în Chrome pentru a traduce doar textul într-o limbă străină de pe o pagină web. Traducerea se face pe acest computer, astfel încât conținutul paginii nu îl părăsește niciodată. Treceți cursorul peste textul tradus pentru a vedea originalul."
+  "message": "Traduce doar textul într-o limbă străină de pe o pagină web. Cu motorul integrat, traducerea se face pe acest computer și conținutul nu îl părăsește; dacă alegeți Claude sau Codex CLI, textul este trimis prin CLI instalat către Anthropic sau OpenAI conform condițiilor furnizorului. Treceți cursorul peste traducere pentru a vedea originalul.",
+  "description": "(machine-translated)"
  },
  "allSites": {
   "message": "Toate site-urile"

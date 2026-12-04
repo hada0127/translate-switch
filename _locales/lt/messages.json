@@ -3,7 +3,8 @@
   "message": "Translate Switch - Vertimo jungiklis"
  },
  "extDesc": {
-  "message": "Chrome įrenginyje verčia tik pasirinktą kalbą pasirinktose svetainėse. Užveskite žymeklį ir pamatysite originalą."
+  "message": "Verčia tik pasirinktą kalbą pasirinktose svetainėse. Užveskite žymeklį ir pamatysite originalą.",
+  "description": "(machine-translated)"
  },
  "appTitle": {
   "message": "Translate Switch"
@@ -12,7 +13,8 @@
   "message": "„Translate Switch“ nustatymai"
  },
  "optionsIntro": {
-  "message": "Naudoja įtaisytąjį „Chrome“ vertėją, kad išverstų tik tinklalapyje esantį tekstą užsienio kalba. Vertimas atliekamas šiame kompiuteryje, todėl puslapio turinys niekada iš jo neišsiunčiamas. Užveskite žymeklį ant išversto teksto, kad pamatytumėte originalą."
+  "message": "Verčia tik tinklalapio tekstą užsienio kalba. Naudojant įtaisytąjį vertimo variklį, verčiama šiame kompiuteryje ir turinys jo nepalieka; pasirinkus Claude arba Codex CLI, puslapio tekstas per įdiegtą CLI siunčiamas Anthropic arba OpenAI pagal teikėjo sąlygas. Užveskite žymeklį ant vertimo, kad pamatytumėte originalą.",
+  "description": "(machine-translated)"
  },
  "allSites": {
   "message": "Visos svetainės"

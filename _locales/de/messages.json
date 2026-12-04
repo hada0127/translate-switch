@@ -3,7 +3,8 @@
   "message": "Translate Switch - Übersetzungsschalter"
  },
  "extDesc": {
-  "message": "Chrome übersetzt lokal nur die gewählte Sprache auf gewählten Websites. Fürs Original führen Sie die Maus über den Text."
+  "message": "Übersetzt nur die gewählte Sprache auf gewählten Websites. Fürs Original führen Sie die Maus über den Text.",
+  "description": "(machine-translated)"
  },
  "appTitle": {
   "message": "Translate Switch"
@@ -12,7 +13,8 @@
   "message": "Translate Switch – Einstellungen"
  },
  "optionsIntro": {
-  "message": "Übersetzt mit der integrierten Übersetzungsfunktion von Chrome nur fremdsprachige Texte auf einer Webseite. Die Übersetzung erfolgt auf diesem Computer. Seiteninhalte verlassen ihn daher nicht. Bewegen Sie den Mauszeiger über übersetzten Text, um das Original zu sehen."
+  "message": "Übersetzt nur fremdsprachige Texte auf einer Webseite. Mit der integrierten Übersetzungsfunktion erfolgt die Übersetzung auf diesem Computer und Seiteninhalte verlassen ihn nicht; bei Auswahl von Claude oder Codex CLI wird Seitentext über die installierte CLI gemäß den Bedingungen des Anbieters an Anthropic oder OpenAI gesendet. Bewegen Sie den Mauszeiger über die Übersetzung, um das Original zu sehen.",
+  "description": "(machine-translated)"
  },
  "allSites": {
   "message": "Alle Websites"

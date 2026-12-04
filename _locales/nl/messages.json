@@ -3,7 +3,8 @@
   "message": "Translate Switch - Vertaalschakelaar"
  },
  "extDesc": {
-  "message": "Chrome vertaalt lokaal alleen de gekozen taal op gekozen sites. Wijs de tekst aan om het origineel te zien."
+  "message": "Vertaalt alleen de gekozen taal op gekozen sites. Wijs de tekst aan om het origineel te zien.",
+  "description": "(machine-translated)"
  },
  "appTitle": {
   "message": "Translate Switch"
@@ -12,7 +13,8 @@
   "message": "Instellingen van Translate Switch"
  },
  "optionsIntro": {
-  "message": "Gebruikt de ingebouwde vertaler van Chrome om alleen tekst in een vreemde taal op een webpagina te vertalen. De vertaling gebeurt op deze computer, dus de pagina-inhoud verlaat deze nooit. Wijs vertaalde tekst aan om het origineel te zien."
+  "message": "Vertaalt alleen tekst in een vreemde taal op een webpagina. Met de ingebouwde vertaler gebeurt de vertaling op deze computer en verlaat de inhoud deze niet; kiest u Claude of Codex CLI, dan wordt paginatekst via de geïnstalleerde CLI naar Anthropic of OpenAI gestuurd onder de voorwaarden van die aanbieder. Wijs de vertaling aan om het origineel te zien.",
+  "description": "(machine-translated)"
  },
  "allSites": {
   "message": "Alle sites"

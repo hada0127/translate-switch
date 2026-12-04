@@ -3,7 +3,8 @@
   "message": "Translate Switch - Oversættelsesknap"
  },
  "extDesc": {
-  "message": "Chrome oversætter lokalt kun det valgte sprog på valgte sider. Hold markøren over teksten for at se originalen."
+  "message": "Oversætter kun det valgte sprog på valgte sider. Hold markøren over teksten for at se originalen.",
+  "description": "(machine-translated)"
  },
  "appTitle": {
   "message": "Translate Switch"
@@ -12,7 +13,8 @@
   "message": "Indstillinger for Translate Switch"
  },
  "optionsIntro": {
-  "message": "Bruger den indbyggede oversætter i Chrome til kun at oversætte fremmedsproget tekst på en webside. Oversættelsen sker på denne computer, så sidens indhold aldrig forlader den. Hold markøren over oversat tekst for at se originalen."
+  "message": "Oversætter kun fremmedsproget tekst på en webside. Med den indbyggede oversætter sker oversættelsen på denne computer, og sidens indhold forlader den ikke; vælger du Claude eller Codex CLI, sendes sidens tekst via den installerede CLI til Anthropic eller OpenAI på udbyderens vilkår. Hold markøren over oversat tekst for at se originalen.",
+  "description": "(machine-translated)"
  },
  "allSites": {
   "message": "Alle websteder"
