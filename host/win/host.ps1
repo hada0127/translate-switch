@@ -282,8 +282,18 @@ public static class CliJob {
     if ($status -eq 'timeout') { Fail-Request 'timeout' -1; exit 0 }
     $code = $script:cli.ExitCode
     Stop-Cli
+    $loginPattern = 'not logged in|no_credential|please run /login|login required'
+    if ($engine -eq 'claude') {
+        $output = [IO.File]::ReadAllText($outFile)
+        if ($output -match '"api_error"\s*:\s*"no_credential"' -or
+            ($output -match '"is_error"\s*:\s*true' -and $output -match $loginPattern)) {
+            Fail-Request 'notLoggedIn' $code; exit 0
+        }
+    }
     if ($code -ne 0) {
-        $kind = if ([IO.File]::ReadAllText((Join-Path $work 'err.txt')) -match 'not logged in|no_credential|please run /login|login required') { 'notLoggedIn' } else { 'cliError' }
+        $errorOutput = [IO.File]::ReadAllText((Join-Path $work 'err.txt'))
+        $kind = if ($errorOutput -match $loginPattern -or
+            ($engine -eq 'codex' -and $errorOutput -match '(^|\D)401(\D|$)|unauthorized|missing bearer or basic authentication')) { 'notLoggedIn' } else { 'cliError' }
         Fail-Request $kind $code; exit 0
     }
     if (-not (Test-Path -LiteralPath $outFile)) { Fail-Request 'cliError' $code; exit 0 }

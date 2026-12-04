@@ -95,7 +95,7 @@ Claude의 `--tools ""`가 파일 접근 도구를 차단하며 설정원·MCP·�
 
 ## 로그와 검증
 
-로그에는 시각·엔진·종료코드·오류 종류만 남고 CLI 출력은 기록하지 않는다. 성공은 종류 `ok`다. stderr 원문·요청·응답을 영구 기록하지 않는다. 분류용 stderr는 요청 임시 폴더에서만 유지하고 cleanup으로 삭제한다. stderr의 `not logged in`, `no_credential`, `please run /login`, `login required`(대소문자 무관)는 `notLoggedIn`, 나머지 비정상 종료는 `cliError`로 분류한다.
+로그에는 시각·엔진·종료코드·오류 종류만 남고 CLI 출력은 기록하지 않는다. 성공은 종류 `ok`다. stderr 원문·요청·응답을 영구 기록하지 않는다. 분류용 stdout·stderr는 요청 임시 폴더에서만 유지하고 cleanup으로 삭제한다. 비정상 종료 시 stderr의 `not logged in`, `no_credential`, `please run /login`, `login required`(대소문자 무관)는 `notLoggedIn`으로 분류한다. Claude stdout JSON의 `api_error: "no_credential"` 또는 `is_error: true`와 로그인 문구 조합도 종료코드와 무관하게 `notLoggedIn`이다. Codex 비정상 종료 시 stderr의 `401`, `Unauthorized`, `Missing bearer or basic authentication`도 같은 종류로 분류한다. 나머지 비정상 종료는 `cliError`다. `notLoggedIn`은 영구 오류이므로 재시도하지 않는다.
 
 ```sh
 node --test test/host-mac.test.mjs

@@ -41,6 +41,22 @@ process.stdin.on('end', () => {
     fs.writeFileSync(${JSON.stringify(path.join(root, 'pids.json'))}, JSON.stringify([process.pid, child.pid]));
     setInterval(() => {}, 1000); return;
   }
+  if (mode === 'claude-login-text') {
+    process.stdout.write(JSON.stringify({ is_error: false, result: 'Not logged in · Please run /login' }));
+    return;
+  }
+  if (mode.startsWith('claude-auth-')) {
+    const error = mode === 'claude-auth-credential'
+      ? { api_error: 'no_credential', is_error: true, result: process.env.FAKE_SECRET + ' Not logged in · Please run /login' }
+      : mode === 'claude-auth-api-only' ? { api_error: 'no_credential', result: process.env.FAKE_SECRET }
+      : { is_error: true, result: process.env.FAKE_SECRET + ' Not logged in · Please run /login' };
+    process.stdout.write(JSON.stringify(error, null, 2));
+    process.exit(mode === 'claude-auth-zero' ? 0 : 1);
+  }
+  if (mode === 'codex-auth') {
+    console.error(process.env.FAKE_SECRET + ' 401 Unauthorized: Missing bearer or basic authentication');
+    process.exit(1);
+  }
   if (mode === 'error' || mode === 'auth' || mode === 'exit124') {
     console.error(process.env.FAKE_SECRET + (mode === 'auth' ? ' Not logged in' : ' private failure'));
     process.exit(mode === 'exit124' ? 124 : 7);
@@ -148,6 +164,27 @@ mac('(e) authentication error: no secret in response/log, private files removed'
   assert.equal(result.stdout.includes(Buffer.from(f.env.FAKE_SECRET)), false);
   assert.match(log, /^\S+ claude 7 notLoggedIn\n$/);
   assert.equal((await fs.stat(path.join(f.dir, 'host.log'))).mode & 0o777, 0o600);
+  await emptyTmp(f);
+});
+for (const [engine, mode, code] of [
+  ['claude', 'claude-auth-credential', 1],
+  ['claude', 'claude-auth-api-only', 1],
+  ['claude', 'claude-auth-message', 1],
+  ['claude', 'claude-auth-zero', 0],
+  ['codex', 'codex-auth', 1],
+]) mac(`authentication signal ${mode}: notLoggedIn without output disclosure`, async t => {
+  const f = await fixture(t, mode);
+  const result = await launch(f, request(engine)).done;
+  assert.deepEqual(response(result), { v: 1, ok: false, engine, kind: 'notLoggedIn', code });
+  const log = await fs.readFile(path.join(f.dir, 'host.log'), 'utf8');
+  assert.match(log, new RegExp('^\\S+ ' + engine + ' ' + code + ' notLoggedIn\\n$'));
+  assert.equal(log.includes(f.env.FAKE_SECRET), false);
+  assert.equal(result.stdout.includes(Buffer.from(f.env.FAKE_SECRET)), false);
+  await emptyTmp(f);
+});
+mac('successful Claude output with login words remains successful', async t => {
+  const f = await fixture(t, 'claude-login-text');
+  assert.equal(response(await launch(f, request()).done).ok, true);
   await emptyTmp(f);
 });
 mac('(f) probe reports path/version, missing CLI is empty; stale tmp is reclaimed', async t => {

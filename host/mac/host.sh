@@ -160,8 +160,16 @@ monitor "$TO"
 CODE=$?
 [ "$TIMED" -eq 0 ] || fail timeout -1
 stop_cli
+LOGIN_PATTERN='not logged in|no_credential|please run /login|login required'
+if [ "$ENGINE" = claude ]; then
+  if grep -Eqi '"api_error"[[:space:]]*:[[:space:]]*"no_credential"' "$OUTF" ||
+    { grep -Eqi '"is_error"[[:space:]]*:[[:space:]]*true' "$OUTF" && grep -Eqi "$LOGIN_PATTERN" "$OUTF"; }; then
+    fail notLoggedIn "$CODE"
+  fi
+fi
 if [ "$CODE" -ne 0 ]; then
-  if grep -Eqi 'not logged in|no_credential|please run /login|login required' "$WORK/err.txt"; then fail notLoggedIn "$CODE"; fi
+  if grep -Eqi "$LOGIN_PATTERN" "$WORK/err.txt"; then fail notLoggedIn "$CODE"; fi
+  if [ "$ENGINE" = codex ] && grep -Eqi '(^|[^[:digit:]])401([^[:digit:]]|$)|unauthorized|missing bearer or basic authentication' "$WORK/err.txt"; then fail notLoggedIn "$CODE"; fi
   fail cliError "$CODE"
 fi
 [ -f "$OUTF" ] || fail cliError "$CODE"
