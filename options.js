@@ -2,6 +2,8 @@ gwLocalize();
 gwWarmUp();
 $('newHost').setAttribute('aria-label', t('addPlaceholder'));
 $('hlColor').setAttribute('aria-label', t('highlightColor'));
+let engine = 'builtin';
+let engineReady = false;
 let state = structuredClone(GW_DEFAULTS);
 const fill = (id, el) => { $(id).textContent = ''; $(id).append(el); };
 
@@ -96,6 +98,7 @@ gwOnModelDone = () => renderModels();
 let modelSeq = 0;
 async function renderModels() {
   const seq = ++modelSeq;
+  if (!engineReady || engine !== 'builtin') return;
   const body = $('models');
   if (!('Translator' in self)) {
     body.innerHTML = '';
@@ -138,6 +141,7 @@ $('preTgt').append(gwLangSelect(preTgt, { withBrowser: true, label: t('target') 
 // 이 크롬에 내장 번역기가 없으면 미리 받기를 막는다.
 if (!('Translator' in self)) $('preBtn').disabled = true;
 $('preBtn').addEventListener('click', async () => {
+  if (!engineReady || engine !== 'builtin') return;
   if (!('Translator' in self)) return flash(t('noTranslator'));
   const tgt = preTgt || gwBrowserLang();
   if (preSrc === tgt) return flash(t('sameLang'));
@@ -191,8 +195,79 @@ $('shortcut').addEventListener('change', (e) => save((x) => { x.shortcut = e.tar
 $('pill').addEventListener('change', (e) => save((x) => { x.pill = e.target.checked; }));
 $('grid').addEventListener('click', (e) => { const p = e.target.dataset?.pos; if (p) save((x) => { x.position = p; }); });
 chrome.storage.onChanged.addListener((c, area) => {
+  if (area === 'local' && c.engine) { loadEngine(); return; }
   if (area !== 'sync') return;
   gwLoadDone().then(() => chrome.storage.sync.get(GW_DEFAULTS)).then((s) => { state = s; render(); });
 });
 
 gwLoadDone().then(() => chrome.storage.sync.get(GW_DEFAULTS)).then((s) => { state = s; render(); });
+
+
+// 권한 요청은 사용자 클릭의 첫 비동기 작업이어야 한다.
+let engineBusy = false;
+let probeSeq = 0;
+const engineRadios = () => document.querySelectorAll('#engines input');
+function paintEngine() {
+  for (const radio of engineRadios()) { radio.checked = radio.value === engine; radio.disabled = !engineReady || engineBusy; }
+  $('cliPanel').hidden = engine === 'builtin';
+  $('modelSection').hidden = !engineReady || engine !== 'builtin';
+  $('preBtn').disabled = !engineReady || engine !== 'builtin' || !('Translator' in self);
+  renderModels();
+}
+async function loadEngine() {
+  engine = await gwEngineGet();
+  engineReady = true;
+  paintEngine();
+  if (engine !== 'builtin') checkCli();
+}
+const CLI_STATUS_MSG = { noPermission: 'cliNoPermission', noHost: 'cliNoHost', noCli: 'cliNoCli',
+  notLoggedIn: 'cliNotLoggedIn', cliError: 'cliError', timeout: 'cliTimeout', badOutput: 'cliBadOutput', badInput: 'cliBadOutput' };
+async function checkCli() {
+  const seq = ++probeSeq;
+  $('cliStatus').textContent = t('cliWorking');
+  let result;
+  try { result = await chrome.runtime.sendMessage({ type: 'gw-cli-probe' }); }
+  catch { result = { ok: false, kind: 'noHost' }; }
+  if (seq !== probeSeq || engine === 'builtin') return;
+  const box = $('cliStatus');
+  box.textContent = '';
+  const row = (text) => { const el = document.createElement('div'); el.textContent = text; box.append(el); };
+  if (!result?.ok) { row(t(CLI_STATUS_MSG[result?.kind] || 'cliError')); return; }
+  row(`${t('cliStatusHost')}: ${result.host}`);
+  for (const key of ['claude', 'codex']) {
+    const info = result[key];
+    row(`${t(key === 'claude' ? 'engineClaude' : 'engineCodex')}: ${info ? `${info.path} · ${info.version}` : t('cliNoCli')}`);
+  }
+  if (result[engine]) row(t('cliStatusOk'));
+}
+for (const radio of engineRadios()) radio.addEventListener('change', async () => {
+  if (!radio.checked || engineBusy || !engineReady) return;
+  const next = radio.value;
+  engineBusy = true;
+  try {
+    // await 이전에 request를 호출해 사용자 제스처를 보존한다.
+    const granted = next === 'builtin' || await chrome.permissions.request({ permissions: ['nativeMessaging'] });
+    if (!granted) { $('cliStatus').textContent = t('cliNoPermission'); flash(t('cliNoPermission')); return; }
+    await gwEngineSet(next);
+    engine = next;
+    paintEngine();
+    if (next === 'builtin') { ++probeSeq; await chrome.permissions.remove({ permissions: ['nativeMessaging'] }); }
+    else await checkCli();
+    flash(t('saved'));
+  } catch { flash(t('saveFailed')); }
+  finally { engineBusy = false; paintEngine(); }
+});
+$('cliRecheck').addEventListener('click', checkCli);
+// 지원 OS에 맞는 단일 설치물을 제공한다. 그 외 OS는 설치 대상이 아니다.
+const installOs = /Mac/i.test(navigator.platform) ? 'mac' : /Win/i.test(navigator.platform) ? 'win' : null;
+$('cliDownload').disabled = !installOs;
+if (installOs) {
+  const file = `translate-switch-install-${installOs}.${installOs === 'mac' ? 'sh' : 'bat'}`;
+  $('cliInstallHint').textContent = t(installOs === 'mac' ? 'cliInstallMac' : 'cliInstallWin');
+  $('cliInstallCmd').textContent = t('cliInstallCmd', installOs === 'mac' ? `bash ~/Downloads/${file}` : file);
+  $('cliUninstallCmd').textContent = t('cliUninstallCmd', installOs === 'mac' ? `bash ~/Downloads/${file} --uninstall` : `${file} -Uninstall`);
+}
+$('cliDownload').addEventListener('click', async () => {
+  try { await gwDownloadInstaller(installOs); } catch { flash(t('cliError')); }
+});
+loadEngine();

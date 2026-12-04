@@ -2,6 +2,7 @@ gwLocalize();
 gwWarmUp();
 // 툴바 아이콘 팝업: 지금 탭의 사이트를 바로 추가·설정하고, 전체 설정으로 들어간다.
 let state;
+let engine = 'builtin';
 let tab;
 let host = '';
 let legacyBlocked = null; // null 이면 아직 최상위 탐침 전이다.
@@ -165,6 +166,7 @@ gwOnModelDone = () => renderModels();
 let modelSeq = 0;
 async function renderModels() {
   const seq = ++modelSeq;
+  if (engine !== 'builtin') { $('modelBox').hidden = true; return; }
   const site = gwSiteFor(state.sites, host);
   const rule = site || (allOn ? state.all : GW_RULE);
   const source = rule.source || 'auto';
@@ -275,9 +277,19 @@ $('useAll').addEventListener('click', async () => {
   $('page').hidden = false;
   $('host').textContent = host;
   state = await chrome.storage.sync.get(GW_DEFAULTS);
+  engine = await gwEngineGet();
+  $('engineNote').hidden = engine === 'builtin';
+  $('engineNote').textContent = t('engineNote', t(engine === 'claude' ? 'engineClaude' : 'engineCodex'));
   await gwLoadDone();
   pageLang = await readPageLang();
   render();
   // 팝업이 열려 있는 동안 다른 화면·기기에서 바뀐 설정도 반영한다.
-  chrome.storage.onChanged.addListener(async (_, area) => { if (area === 'sync') { state = await chrome.storage.sync.get(GW_DEFAULTS); render(); } });
+  chrome.storage.onChanged.addListener(async (c, area) => {
+    if (area === 'local' && c.engine) {
+      engine = await gwEngineGet();
+      $('engineNote').hidden = engine === 'builtin';
+      $('engineNote').textContent = t('engineNote', t(engine === 'claude' ? 'engineClaude' : 'engineCodex'));
+      renderModels();
+    }
+    if (area === 'sync') { state = await chrome.storage.sync.get(GW_DEFAULTS); render(); } });
 })();

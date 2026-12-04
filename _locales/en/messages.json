@@ -12,7 +12,7 @@
   "message": "Translate Switch settings"
  },
  "optionsIntro": {
-  "message": "Uses Chrome's built-in translator to translate only the foreign-language text on a web page. Translation runs on this computer, so page content never leaves it. Hover over translated text to see the original."
+  "message": "Translates only the foreign-language text on a web page. With the built-in engine, translation runs on this computer and page content never leaves it; if you choose a CLI engine, page text is sent to that provider. Hover over translated text to see the original."
  },
  "allSites": {
   "message": "All sites"
@@ -343,5 +343,80 @@
  },
  "autoThisSite": {
   "message": "Auto-translate this site"
+ },
+ "engineTitle": {
+  "message": "Translation engine"
+ },
+ "engineBuiltin": {
+  "message": "Built-in (Chrome)"
+ },
+ "engineClaude": {
+  "message": "Claude CLI"
+ },
+ "engineCodex": {
+  "message": "Codex CLI"
+ },
+ "engineBuiltinHint": {
+  "message": "The built-in engine translates on this computer using downloaded Chrome models."
+ },
+ "engineCliHint": {
+  "message": "With the Claude or Codex CLI engine, the text of pages you translate is sent to Anthropic or OpenAI through the CLI installed on this computer, under that provider's terms. The built-in engine stays on this computer."
+ },
+ "cliStatusHost": {
+  "message": "Native host version"
+ },
+ "cliStatusOk": {
+  "message": "The selected CLI is available."
+ },
+ "cliVerifiedVersions": {
+  "message": "Verified with Claude Code 2.1.336 and Codex CLI 0.172.0. Other versions may behave differently."
+ },
+ "cliNoPermission": {
+  "message": "CLI access was not allowed. Choose the CLI engine again to grant permission."
+ },
+ "cliNoHost": {
+  "message": "The native host is not installed. Download and run the installer below, then check again."
+ },
+ "cliNoCli": {
+  "message": "CLI not found. Install Claude Code or Codex CLI on this computer, then run the host installer again."
+ },
+ "cliNotLoggedIn": {
+  "message": "Sign in to the selected CLI in a terminal, then try again."
+ },
+ "cliError": {
+  "message": "The CLI could not complete the request. Check the CLI in a terminal and try again."
+ },
+ "cliTimeout": {
+  "message": "The CLI request timed out. Try again."
+ },
+ "cliBadOutput": {
+  "message": "The CLI returned an invalid translation. Try again."
+ },
+ "cliInstallTitle": {
+  "message": "One-time native host setup"
+ },
+ "cliInstallMac": {
+  "message": "Chrome on macOS: download this file and run the command below in Terminal. Your existing CLI installation and login are used."
+ },
+ "cliInstallWin": {
+  "message": "Chrome on Windows: download and double-click this file. Windows may show a SmartScreen warning. Your existing CLI installation and login are used."
+ },
+ "cliInstallCmd": {
+  "message": "Install: {1}"
+ },
+ "cliUninstallCmd": {
+  "message": "Uninstall: {1}"
+ },
+ "cliDownload": {
+  "message": "Download installer"
+ },
+ "cliRecheck": {
+  "message": "Check again"
+ },
+ "cliWorking": {
+  "message": "Checking CLI…"
+ },
+ "engineNote": {
+  "message": "Engine: {1}. Manage the engine and CLI setup in settings."
  }
 }
