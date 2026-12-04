@@ -302,9 +302,10 @@ win('(j) stdin EOF alone cancels within 8 seconds and removes process tree/tmp',
   const start = performance.now();
   run.child.stdin.end();
   const result = await run.done;
+  // Host status first: a failed cleanup would otherwise surface only as a leftover tmp entry.
+  assert.equal(result.code, 0); assert.equal(result.stdout.length, 0); assert.equal(result.stderr.length, 0);
   await gone(pids); await emptyTmp(f);
   assert.ok(performance.now() - start < 8000);
-  assert.equal(result.code, 0); assert.equal(result.stdout.length, 0); assert.equal(result.stderr.length, 0);
 });
 function command(cmd, args, env) {
   return new Promise((resolve, reject) => {

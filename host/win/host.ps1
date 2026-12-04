@@ -153,6 +153,12 @@ public static class CliJob {
     static extern bool TerminateJobObject(IntPtr job, uint code);
     [DllImport("kernel32.dll", SetLastError = true)]
     static extern bool QueryInformationJobObject(IntPtr job, int info, out Accounting data, int size, IntPtr length);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool QueryInformationJobObject(IntPtr job, int info, IntPtr data, int size, IntPtr length);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
+    [DllImport("kernel32.dll")]
+    static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     static extern bool CreateProcess(string application, StringBuilder command, IntPtr pa, IntPtr ta,
         bool inherit, uint flags, IntPtr environment, string cwd, ref Startup startup, out ProcessInfo info);
@@ -206,15 +212,47 @@ public static class CliJob {
             if (info.process != IntPtr.Zero) CloseHandle(info.process);
         }
     }
+    // SYNCHRONIZE handles to the job's current members (JobObjectBasicProcessIdList).
+    static System.Collections.Generic.List<IntPtr> OpenMembers(IntPtr job) {
+        var handles = new System.Collections.Generic.List<IntPtr>();
+        for (int capacity = 64; ; capacity *= 2) {
+            int size = 8 + IntPtr.Size * capacity;
+            IntPtr list = Marshal.AllocHGlobal(size);
+            try {
+                if (!QueryInformationJobObject(job, 3, list, size, IntPtr.Zero)) {
+                    if (Marshal.GetLastWin32Error() == 234) continue; // ERROR_MORE_DATA
+                    throw new Win32Exception();
+                }
+                int count = Marshal.ReadInt32(list, 4);
+                for (int i = 0; i < count; i++) {
+                    IntPtr process = OpenProcess(0x00100000, false, (int)Marshal.ReadIntPtr(list, 8 + IntPtr.Size * i).ToInt64());
+                    if (process != IntPtr.Zero) handles.Add(process);
+                }
+                return handles;
+            } finally { Marshal.FreeHGlobal(list); }
+        }
+    }
+    // ActiveProcesses reaches 0 while members are still closing their handles (measured on
+    // Windows 11: deleting then failed with ERROR_SHARING_VIOLATION on inherited stdio files),
+    // so also wait until each member's process object is signaled.
     public static void Stop(IntPtr job) {
-        Check(TerminateJobObject(job, 1));
-        var timer = Stopwatch.StartNew();
-        while (true) {
-            Accounting data;
-            Check(QueryInformationJobObject(job, 1, out data, Marshal.SizeOf(typeof(Accounting)), IntPtr.Zero));
-            if (data.active == 0) { CloseHandle(job); return; }
-            if (timer.ElapsedMilliseconds >= 5000) throw new TimeoutException();
-            System.Threading.Thread.Sleep(20);
+        var members = OpenMembers(job);
+        try {
+            Check(TerminateJobObject(job, 1));
+            var timer = Stopwatch.StartNew();
+            while (true) {
+                Accounting data;
+                Check(QueryInformationJobObject(job, 1, out data, Marshal.SizeOf(typeof(Accounting)), IntPtr.Zero));
+                if (data.active == 0) break;
+                if (timer.ElapsedMilliseconds >= 5000) throw new TimeoutException();
+                System.Threading.Thread.Sleep(20);
+            }
+            foreach (var process in members) {
+                if (WaitForSingleObject(process, (uint)Math.Max(0, 5000 - timer.ElapsedMilliseconds)) != 0) throw new TimeoutException();
+            }
+            CloseHandle(job);
+        } finally {
+            foreach (var process in members) CloseHandle(process);
         }
     }
 }
