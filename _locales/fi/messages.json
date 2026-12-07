@@ -335,5 +335,8 @@
  },
  "translating": {
   "message": "Käännetään…"
+ },
+ "cliNoPermission": {
+  "message": "CLI-käyttöä ei sallittu. Myönnä lupa napsauttamalla ”Check again”."
  }
 }

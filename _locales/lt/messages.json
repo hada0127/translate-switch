@@ -335,5 +335,8 @@
  },
  "translating": {
   "message": "Verčiama…"
+ },
+ "cliNoPermission": {
+  "message": "Prieiga prie CLI nesuteikta. Spustelėkite „Check again“, kad suteiktumėte leidimą."
  }
 }

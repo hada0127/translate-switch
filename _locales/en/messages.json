@@ -372,7 +372,7 @@
   "message": "Verified with Claude Code 2.1.336 and Codex CLI 0.172.0. Other versions may behave differently."
  },
  "cliNoPermission": {
-  "message": "CLI access was not allowed. Choose the CLI engine again to grant permission."
+  "message": "CLI access was not allowed. Click “Check again” to grant permission."
  },
  "cliNoHost": {
   "message": "The native host is not installed. Download and run the installer below, then check again."

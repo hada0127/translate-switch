@@ -335,5 +335,8 @@
  },
  "translating": {
   "message": "กำลังแปล…"
+ },
+ "cliNoPermission": {
+  "message": "ยังไม่ได้อนุญาตการเข้าถึง CLI กด “Check again” เพื่อให้สิทธิ์"
  }
 }

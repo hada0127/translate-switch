@@ -335,5 +335,8 @@
  },
  "translating": {
   "message": "翻譯中…"
+ },
+ "cliNoPermission": {
+  "message": "尚未允許 CLI 存取。請點擊「Check again」授予權限。"
  }
 }

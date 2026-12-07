@@ -54,7 +54,10 @@ function optionContext({ engine = 'builtin', granted = true, probe = { ok: false
     gwEngineGet: async () => engine,
     gwEngineSet: async (value) => { events.push(`set:${value}`); engine = value; },
     chrome: { permissions: {
-      request: () => { events.push('request'); return Promise.resolve(granted); },
+      request: (permissions) => {
+        assert.deepEqual(JSON.parse(JSON.stringify(permissions)), { permissions: ['nativeMessaging'] });
+        events.push('request'); return typeof granted === 'function' ? granted() : Promise.resolve(granted);
+      },
       remove: async () => { events.push('remove'); return true; },
     }, runtime: { sendMessage: async (message) => { events.push(message.type); return probe; } } },
   });
@@ -84,6 +87,105 @@ test('permission refusal restores previous radio without storing or probing', as
   assert.deepEqual(events, ['request', 'cliNoPermission']);
   assert.equal(radios[0].checked, true);
   assert.equal(radios[2].checked, false);
+});
+for (const engine of ['claude', 'codex']) test(`recheck requests permission synchronously before probing selected ${engine}`, async () => {
+  const { events, get } = optionContext({ engine });
+  const pending = get('cliRecheck').click();
+  assert.deepEqual(events, ['request']);
+  await pending;
+  assert.deepEqual(events, ['request', 'gw-cli-probe']);
+});
+test('recheck permission refusal displays guidance without probing', async () => {
+  const { events, get } = optionContext({ engine: 'claude', granted: false });
+  await get('cliRecheck').click();
+  assert.deepEqual(events, ['request']);
+  assert.equal(get('cliStatus').textContent, 'cliNoPermission');
+});
+for (const failure of ['throw', 'reject']) test(`recheck permission ${failure} displays an error and allows retry`, async () => {
+  let attempts = 0;
+  const { events, get, radios } = optionContext({ engine: 'claude', granted: () => {
+    if (++attempts > 1) return Promise.resolve(true);
+    if (failure === 'throw') throw new Error('permission failed');
+    return Promise.reject(new Error('permission failed'));
+  } });
+  await get('cliRecheck').click();
+  assert.deepEqual(events, ['request']);
+  assert.equal(get('cliStatus').textContent, 'cliError');
+  assert.equal(get('cliRecheck').disabled, false);
+  assert.ok(radios.every(r => !r.disabled));
+  await get('cliRecheck').click();
+  assert.deepEqual(events, ['request', 'request', 'gw-cli-probe']);
+  assert.equal(get('cliStatus').children.at(-1).textContent, 'cliNoHost');
+});
+test('pending recheck permission blocks repeated clicks and engine changes, then unlocks before probe', async () => {
+  let grant, finishProbe;
+  const { events, get, radios } = optionContext({ engine: 'claude',
+    granted: new Promise(resolve => { grant = resolve; }),
+    probe: new Promise(resolve => { finishProbe = resolve; }) });
+  const pending = get('cliRecheck').click();
+  assert.deepEqual(events, ['request']);
+  assert.equal(get('cliRecheck').disabled, true);
+  assert.ok(radios.every(r => r.disabled));
+  await get('cliRecheck').click();
+  radios[0].checked = true;
+  await radios[0].change();
+  assert.deepEqual(events, ['request']);
+  grant(true);
+  await new Promise(setImmediate);
+  assert.deepEqual(events, ['request', 'gw-cli-probe']);
+  assert.equal(get('cliRecheck').disabled, false);
+  assert.ok(radios.every(r => !r.disabled));
+  radios[0].checked = true;
+  await radios[0].change();
+  assert.ok(events.includes('set:builtin'));
+  finishProbe({ ok: false, kind: 'noHost' });
+  await pending;
+  assert.equal(get('cliStatus').textContent, 'cliWorking');
+});
+test('pending engine permission blocks recheck until the engine change completes', async () => {
+  let grant;
+  const { events, get, radios } = optionContext({ engine: 'claude',
+    granted: new Promise(resolve => { grant = resolve; }) });
+  radios[2].checked = true;
+  const pending = radios[2].change();
+  assert.equal(get('cliRecheck').disabled, true);
+  await get('cliRecheck').click();
+  assert.deepEqual(events, ['request']);
+  grant(true);
+  await pending;
+  assert.deepEqual(events, ['request', 'set:codex', 'gw-cli-probe', 'saved']);
+  assert.equal(get('cliRecheck').disabled, false);
+});
+test('recheck skips probing if the current engine became built-in during permission request', async () => {
+  let grant;
+  const { c, events, get } = optionContext({ engine: 'claude',
+    granted: new Promise(resolve => { grant = resolve; }) });
+  const pending = get('cliRecheck').click();
+  vm.runInContext("engine = 'builtin'", c);
+  grant(true);
+  await pending;
+  assert.deepEqual(events, ['request']);
+});
+for (const outcome of ['refuse', 'throw', 'reject']) test(`late probe cannot overwrite recheck permission ${outcome}`, async () => {
+  let finishProbe;
+  const { c, get } = optionContext({ engine: 'claude',
+    granted: () => {
+      if (outcome === 'throw') throw new Error('permission failed');
+      return outcome === 'reject' ? Promise.reject(new Error('permission failed')) : Promise.resolve(false);
+    }, probe: new Promise(resolve => { finishProbe = resolve; }) });
+  const pending = c.checkCli();
+  await get('cliRecheck').click();
+  const expected = outcome === 'refuse' ? 'cliNoPermission' : 'cliError';
+  assert.equal(get('cliStatus').textContent, expected);
+  finishProbe({ ok: false, kind: 'noHost' });
+  await pending;
+  assert.equal(get('cliStatus').textContent, expected);
+  assert.equal(get('cliStatus').children.length, 0);
+});
+test('recheck does nothing for the built-in engine', async () => {
+  const { events, get } = optionContext();
+  await get('cliRecheck').click();
+  assert.deepEqual(events, []);
 });
 test('returning to built-in saves first, then releases nativeMessaging', async () => {
   const { events, radios, get } = optionContext({ engine: 'codex' });

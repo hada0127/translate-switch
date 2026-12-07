@@ -335,5 +335,8 @@
  },
  "translating": {
   "message": "Μετάφραση…"
+ },
+ "cliNoPermission": {
+  "message": "Δεν επιτράπηκε η πρόσβαση στο CLI. Πατήστε «Check again» για να δώσετε άδεια."
  }
 }

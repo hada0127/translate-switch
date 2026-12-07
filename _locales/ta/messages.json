@@ -335,5 +335,8 @@
  },
  "translating": {
   "message": "மொழிபெயர்க்கிறது…"
+ },
+ "cliNoPermission": {
+  "message": "CLI அணுகலுக்கு அனுமதி வழங்கப்படவில்லை. அனுமதி வழங்க “Check again” என்பதை அழுத்தவும்."
  }
 }

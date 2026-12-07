@@ -335,5 +335,8 @@
  },
  "translating": {
   "message": "Tłumaczenie…"
+ },
+ "cliNoPermission": {
+  "message": "Nie zezwolono na dostęp do CLI. Kliknij „Check again”, aby udzielić uprawnienia."
  }
 }

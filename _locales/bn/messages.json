@@ -335,5 +335,8 @@
  },
  "translating": {
   "message": "অনুবাদ হচ্ছে…"
+ },
+ "cliNoPermission": {
+  "message": "CLI অ্যাক্সেসের অনুমতি দেওয়া হয়নি। অনুমতি দিতে “Check again” চাপুন।"
  }
 }

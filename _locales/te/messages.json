@@ -335,5 +335,8 @@
  },
  "translating": {
   "message": "అనువదిస్తోంది…"
+ },
+ "cliNoPermission": {
+  "message": "CLI యాక్సెస్‌కు అనుమతి ఇవ్వలేదు. అనుమతి ఇవ్వడానికి “Check again” నొక్కండి."
  }
 }

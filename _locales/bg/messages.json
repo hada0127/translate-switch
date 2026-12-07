@@ -335,5 +335,8 @@
  },
  "translating": {
   "message": "Превежда се…"
+ },
+ "cliNoPermission": {
+  "message": "Достъпът до CLI не е разрешен. Натиснете „Check again“, за да дадете разрешение."
  }
 }

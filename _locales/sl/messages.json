@@ -335,5 +335,8 @@
  },
  "translating": {
   "message": "Prevajanje…"
+ },
+ "cliNoPermission": {
+  "message": "Dostop do CLI ni bil dovoljen. Kliknite »Check again«, da dodelite dovoljenje."
  }
 }

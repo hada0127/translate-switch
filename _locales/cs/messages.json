@@ -335,5 +335,8 @@
  },
  "translating": {
   "message": "Překládání…"
+ },
+ "cliNoPermission": {
+  "message": "Přístup k CLI nebyl povolen. Kliknutím na „Check again“ udělte oprávnění."
  }
 }

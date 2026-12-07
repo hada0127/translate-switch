@@ -335,5 +335,8 @@
  },
  "translating": {
   "message": "Fordítás…"
+ },
+ "cliNoPermission": {
+  "message": "A CLI-hozzáférés nem lett engedélyezve. Az engedély megadásához kattintson a „Check again” gombra."
  }
 }

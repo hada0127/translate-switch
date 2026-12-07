@@ -335,5 +335,8 @@
  },
  "translating": {
   "message": "Vertalen…"
+ },
+ "cliNoPermission": {
+  "message": "CLI-toegang is niet toegestaan. Klik op ‘Check again’ om toestemming te geven."
  }
 }

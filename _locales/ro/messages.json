@@ -335,5 +335,8 @@
  },
  "translating": {
   "message": "Se traduce…"
+ },
+ "cliNoPermission": {
+  "message": "Accesul la CLI nu a fost permis. Apăsați „Check again” pentru a acorda permisiunea."
  }
 }

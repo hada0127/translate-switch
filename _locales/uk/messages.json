@@ -335,5 +335,8 @@
  },
  "translating": {
   "message": "Переклад…"
+ },
+ "cliNoPermission": {
+  "message": "Доступ до CLI не дозволено. Натисніть «Check again», щоб надати дозвіл."
  }
 }

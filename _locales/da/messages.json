@@ -335,5 +335,8 @@
  },
  "translating": {
   "message": "Oversætter…"
+ },
+ "cliNoPermission": {
+  "message": "Adgang til CLI blev ikke tilladt. Klik på »Check again« for at give tilladelse."
  }
 }

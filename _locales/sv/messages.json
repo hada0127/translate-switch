@@ -335,5 +335,8 @@
  },
  "translating": {
   "message": "Översätter…"
+ },
+ "cliNoPermission": {
+  "message": "Åtkomst till CLI tilläts inte. Klicka på ”Check again” för att ge behörighet."
  }
 }

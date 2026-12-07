@@ -209,6 +209,7 @@ const engineRadios = () => document.querySelectorAll('#engines input');
 function paintEngine() {
   for (const radio of engineRadios()) { radio.checked = radio.value === engine; radio.disabled = !engineReady || engineBusy; }
   $('cliPanel').hidden = engine === 'builtin';
+  $('cliRecheck').disabled = !engineReady || engineBusy;
   $('modelSection').hidden = !engineReady || engine !== 'builtin';
   $('preBtn').disabled = !engineReady || engine !== 'builtin' || !('Translator' in self);
   renderModels();
@@ -243,6 +244,7 @@ for (const radio of engineRadios()) radio.addEventListener('change', async () =>
   if (!radio.checked || engineBusy || !engineReady) return;
   const next = radio.value;
   engineBusy = true;
+  paintEngine();
   try {
     // await 이전에 request를 호출해 사용자 제스처를 보존한다.
     const granted = next === 'builtin' || await chrome.permissions.request({ permissions: ['nativeMessaging'] });
@@ -256,7 +258,18 @@ for (const radio of engineRadios()) radio.addEventListener('change', async () =>
   } catch { flash(t('saveFailed')); }
   finally { engineBusy = false; paintEngine(); }
 });
-$('cliRecheck').addEventListener('click', checkCli);
+$('cliRecheck').addEventListener('click', async () => {
+  if (engine === 'builtin' || engineBusy || !engineReady) return;
+  engineBusy = true;
+  ++probeSeq;
+  paintEngine();
+  try {
+    const granted = await chrome.permissions.request({ permissions: ['nativeMessaging'] });
+    if (!granted) { $('cliStatus').textContent = t('cliNoPermission'); return; }
+  } catch { $('cliStatus').textContent = t('cliError'); return; }
+  finally { engineBusy = false; paintEngine(); }
+  if (engine !== 'builtin') await checkCli();
+});
 // 지원 OS에 맞는 단일 설치물을 제공한다. 그 외 OS는 설치 대상이 아니다.
 const installOs = /Mac/i.test(navigator.platform) ? 'mac' : /Win/i.test(navigator.platform) ? 'win' : null;
 $('cliDownload').disabled = !installOs;

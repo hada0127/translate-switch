@@ -335,5 +335,8 @@
  },
  "translating": {
   "message": "ಅನುವಾದಿಸಲಾಗುತ್ತಿದೆ…"
+ },
+ "cliNoPermission": {
+  "message": "CLI ಪ್ರವೇಶಕ್ಕೆ ಅನುಮತಿ ನೀಡಲಾಗಿಲ್ಲ. ಅನುಮತಿ ನೀಡಲು “Check again” ಒತ್ತಿ."
  }
 }

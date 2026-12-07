@@ -335,5 +335,8 @@
  },
  "translating": {
   "message": "भाषांतर सुरू आहे…"
+ },
+ "cliNoPermission": {
+  "message": "CLI प्रवेशाला परवानगी दिलेली नाही. परवानगी देण्यासाठी “Check again” वर क्लिक करा."
  }
 }

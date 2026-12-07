@@ -335,5 +335,8 @@
  },
  "translating": {
   "message": "翻訳中…"
+ },
+ "cliNoPermission": {
+  "message": "CLI へのアクセスが許可されていません。「Check again」を押して権限を許可してください。"
  }
 }

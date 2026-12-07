@@ -335,5 +335,8 @@
  },
  "translating": {
   "message": "Çevriliyor…"
+ },
+ "cliNoPermission": {
+  "message": "CLI erişimine izin verilmedi. İzin vermek için “Check again” düğmesine tıklayın."
  }
 }

@@ -335,5 +335,8 @@
  },
  "translating": {
   "message": "翻译中…"
+ },
+ "cliNoPermission": {
+  "message": "尚未允许 CLI 访问。请点击“Check again”授予权限。"
  }
 }

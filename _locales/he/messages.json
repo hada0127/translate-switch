@@ -335,5 +335,8 @@
  },
  "translating": {
   "message": "מתרגם…"
+ },
+ "cliNoPermission": {
+  "message": "הגישה ל-CLI לא אושרה. יש ללחוץ על „Check again” כדי להעניק הרשאה."
  }
 }

@@ -335,5 +335,8 @@
  },
  "translating": {
   "message": "Menerjemahkan…"
+ },
+ "cliNoPermission": {
+  "message": "Akses CLI belum diizinkan. Klik “Check again” untuk memberikan izin."
  }
 }

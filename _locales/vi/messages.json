@@ -335,5 +335,8 @@
  },
  "translating": {
   "message": "Đang dịch…"
+ },
+ "cliNoPermission": {
+  "message": "Chưa cho phép truy cập CLI. Nhấn “Check again” để cấp quyền."
  }
 }
