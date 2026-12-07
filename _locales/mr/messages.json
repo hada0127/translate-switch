@@ -332,5 +332,8 @@
  },
  "autoThisSite": {
   "message": "या साइटचे आपोआप भाषांतर करा"
+ },
+ "translating": {
+  "message": "भाषांतर सुरू आहे…"
  }
 }

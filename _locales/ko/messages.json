@@ -421,5 +421,8 @@
  },
  "engineNote": {
   "message": "번역 엔진: {1}. 엔진 선택과 CLI 설치는 전체 설정에서 관리합니다."
+ },
+ "translating": {
+  "message": "번역 중…"
  }
 }

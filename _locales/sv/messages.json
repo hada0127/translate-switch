@@ -332,5 +332,8 @@
  },
  "autoThisSite": {
   "message": "Översätt den här webbplatsen automatiskt"
+ },
+ "translating": {
+  "message": "Översätter…"
  }
 }

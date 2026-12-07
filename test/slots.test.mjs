@@ -149,6 +149,7 @@ for (const kind of ['det', 'tr']) for (const outcome of ['resolve', 'reject']) t
   let used = 0;
   x.detect = x.translate = () => { used++; throw new Error('destroyed object used'); };
   const c = vm.createContext({ settings: { site: { source: kind === 'det' ? 'auto' : 'ja', target: 'ko' } },
+    syncCliBusy() {},
     on: true, suspended: false, gen: 1, releaseEpoch: 0, released: 0, torn: false, queue: [n], needClick: false,
     eligible: () => true, RE: /./, TGT_RE: null, KANA: /あ/, HANGUL: /가/, HAN_ANY: /漢/, kanaSeen: new Set(), pageLang: '',
     translators: kind === 'tr' ? slots : ctx.gwSlots(), detector: kind === 'det' ? slots : ctx.gwSlots(),
@@ -168,6 +169,7 @@ for (const kind of ['det', 'tr']) for (const outcome of ['resolve', 'reject']) t
 for (const elapsed of [false, true]) test(`initial hidden enable defers without prompt and preserves hide timer (elapsed=${elapsed})`, async () => {
   const timers = new Map(); let id = 0, creates = 0;
   const c = vm.createContext({ torn: false, suspended: false, deferredEnable: false, releaseWanted: false,
+    syncCliBusy() {},
     initializing: false, workers: 0, released: 0, releaseEpoch: 0, hideTimer: 0, HIDE_RELEASE_MS: 60000,
     document: { hidden: true }, on: false, needClick: false, settings: { site: { source: 'ja', target: 'ko' } },
     translators: ctx.gwSlots(), detector: ctx.gwSlots(), failedPairs: new Set(),
@@ -187,6 +189,7 @@ for (const elapsed of [false, true]) test(`initial hidden enable defers without 
 test('redundant hidden enable resumes queued work and shadow scanning', async () => {
   const node = {}, calls = [];
   const c = vm.createContext({ torn: false, suspended: true, on: true, deferredEnable: false,
+    syncCliBusy() {},
     document: { hidden: true }, hideTimer: 0, releaseWanted: false, pendingNeed: null, retries: 2,
     queue: [node], clearTimeout() {}, scanShadows: () => calls.push('shadows'),
     enqueue: (nodes) => { assert.equal(nodes.length, 0); calls.push('enqueue'); },
@@ -203,6 +206,7 @@ test('redundant hidden enable resumes queued work and shadow scanning', async ()
 for (const pill of [false, true]) for (const kind of ['det', 'tr']) test(`resume rejection after visible restoration shows ${kind} click control (pill=${pill})`, async () => {
   const d = deferred(), node = {}, need = kind === 'det' ? { kind } : { kind, src: 'ja', tgt: 'ko' };
   const c = vm.createContext({ torn: false, suspended: false, on: true, gen: 1, releaseEpoch: 0,
+    syncCliBusy() {}, positionBusyChip() {},
     waiting: [node], pendingNeed: need, needClick: true, settings: { pill, site: {}, position: 'bottom-right' },
     isTop: true, btn: { style: {}, removeAttribute() {} }, POS: {}, childNeedClick: false,
     idle: () => true, t: (key) => key, isMac: false, ready: true, pillLabel: () => 'original',
@@ -259,12 +263,14 @@ for (const outcome of ['resolve', 'reject']) for (const beforeVisible of [true, 
   const origin = 'https://example.test';
   const parentWindow = { frames: [] }, childWindow = { top: parentWindow, parent: parentWindow };
   const parent = vm.createContext({ torn: false, isTop: true, window: parentWindow, self: { origin }, MSG: '__gwJa2Ko',
+    syncCliBusy() {}, positionBusyChip() {},
     on: true, ready: true, needClick: false, childNeedClick: false, btn: { style: {}, removeAttribute() {} },
     settings: { pill, site: {}, position: 'bottom-right' }, POS: {}, isMac: false, idle: () => true,
     sameOriginWin: () => true, childFrames: () => [childWindow], t: (k) => k, status() {},
     disable() { assert.fail('parent toggle must not disable translation'); }, enable() {},
   });
   const child = vm.createContext({ torn: false, isTop: false, window: childWindow, self: { origin }, MSG: '__gwJa2Ko',
+    syncCliBusy() {}, positionBusyChip() {},
     on: true, gen: 1, releaseEpoch: 0, suspended: false, waiting: [node], pendingNeed: need, needClick: true,
     settings: { pill, site: {} }, document: { hidden: false }, hideTimer: 0, clearTimeout() {},
     releaseWanted: false, deferredEnable: false, retries: 0, released: 0,
@@ -309,6 +315,7 @@ for (const failure of ['preparing', 'pillAuto', 'pillTitle', 'alertPrefix', 'ena
   const document = { hidden: false, documentElement: { appendChild: (el) => attached.add(el) },
     createElement: element, getElementById: () => null, removeEventListener() {} };
   const c = vm.createContext({ torn: false, on: false, gen: 0, suspended: false, initializing: false, releaseWanted: false, workers: 0,
+    syncCliBusy() {}, positionBusyChip() {},
     settings: { pill: false, site: { source: 'auto', target: 'ko' } }, pageLang: '', observer: null,
     roots: new Set(), styles: new Set(), btn: null, tip: null, document, isTop: true, POS: {}, isMac: false,
     chrome: { i18n: { getMessage(k) { if (k === failure.replace('enable-', '')) throw new Error('Extension context invalidated'); return k; } } },
@@ -340,6 +347,7 @@ for (const failure of ['preparing', 'pillAuto', 'pillTitle', 'alertPrefix', 'ena
 for (const pill of [false, true]) for (const isTop of [false, true]) for (const gesture of [false, true]) test(`hide during enable rejection preserves deadline and operation (pill=${pill}, top=${isTop}, gesture=${gesture})`, async () => {
   const d = deferred(), timers = new Map(), messages = []; let id = 0, creates = 0;
   const c = vm.createContext({ torn: false, suspended: false, deferredEnable: false, releaseWanted: false,
+    syncCliBusy() {},
     initializing: false, workers: 0, released: 0, releaseEpoch: 0, hideTimer: 0, HIDE_RELEASE_MS: 60000,
     document: { hidden: false, documentElement: {} }, on: false, ready: false, gen: 0, needClick: false,
     settings: { pill, site: { source: 'ja', target: 'ko' } }, pageLang: 'ja', isTop, observer: null, roots: new Set(),
@@ -421,6 +429,7 @@ test('old instance teardown preserves replacement highlight registration', () =>
 // 별도 world 는 문서·창을 공유하지만 정리할 자원은 각 인스턴스가 가진다.
 function teardownContext(document, window) {
   const c = vm.createContext({ document, window, torn: false, on: true, gen: 0,
+    syncCliBusy() {}, positionBusyChip() {}, childCliBusy: new Set(),
     hideTimer: 0, scanTimer: 0, pruneTimer: 0, grantTimer: 0, aliveTimer: 0, raf: 0,
     clearTimeout() {}, clearInterval() {}, cancelAnimationFrame() {}, observer: null,
     releaseWanted: false, initializing: false, deferredEnable: false, childNeedClick: false,

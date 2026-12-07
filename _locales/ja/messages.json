@@ -332,5 +332,8 @@
  },
  "autoThisSite": {
   "message": "このサイトを自動翻訳"
+ },
+ "translating": {
+  "message": "翻訳中…"
  }
 }

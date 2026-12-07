@@ -332,5 +332,8 @@
  },
  "autoThisSite": {
   "message": "इस साइट का अपने आप अनुवाद करें"
+ },
+ "translating": {
+  "message": "अनुवाद हो रहा है…"
  }
 }

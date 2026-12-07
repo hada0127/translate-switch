@@ -332,5 +332,8 @@
  },
  "autoThisSite": {
   "message": "Käännä tämä sivusto automaattisesti"
+ },
+ "translating": {
+  "message": "Käännetään…"
  }
 }

@@ -332,5 +332,8 @@
  },
  "autoThisSite": {
   "message": "תרגום אוטומטי של האתר הזה"
+ },
+ "translating": {
+  "message": "מתרגם…"
  }
 }

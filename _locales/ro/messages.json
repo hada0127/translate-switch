@@ -332,5 +332,8 @@
  },
  "autoThisSite": {
   "message": "Traduceți automat acest site"
+ },
+ "translating": {
+  "message": "Se traduce…"
  }
 }

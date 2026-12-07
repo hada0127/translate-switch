@@ -332,5 +332,8 @@
  },
  "autoThisSite": {
   "message": "Terjemahkan situs ini secara otomatis"
+ },
+ "translating": {
+  "message": "Menerjemahkan…"
  }
 }

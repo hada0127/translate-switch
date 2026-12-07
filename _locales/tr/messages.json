@@ -332,5 +332,8 @@
  },
  "autoThisSite": {
   "message": "Bu siteyi otomatik çevir"
+ },
+ "translating": {
+  "message": "Çevriliyor…"
  }
 }

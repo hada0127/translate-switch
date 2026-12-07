@@ -106,10 +106,12 @@
       clearTimeout(hideTimer); hideTimer = 0;
       if (suspended || deferredEnable || on) unsuspend();
     }
+    syncCliBusy();
   }
   function suspendNow() {
     if (torn) return;
     suspended = true; releaseWanted = false;
+    syncCliBusy();
     clearTimeout(hideTimer); hideTimer = 0;
     releaseAll();
   }
@@ -352,7 +354,7 @@
   let cliBusy = 0;
   const cliWait = [];
   function cliSlot() { return new Promise((go) => { cliWait.push(go); cliNext(); }); }
-  function cliNext() { while (cliBusy < 2 && cliWait.length) { cliBusy++; cliWait.shift()(); } }
+  function cliNext() { while (cliBusy < 2 && cliWait.length) { cliBusy++; cliWait.shift()(); } syncCliBusy(); }
   async function prefetchCli(parts, rule) {
     const groups = new Map(), myGen = gen, epoch = releaseEpoch;
     for (const part of parts) {
@@ -881,6 +883,8 @@
     wantOn = false;
     needClick = false;
     on = false;
+    childCliBusy.clear();
+    syncCliBusy();
     gen++;
     queue.length = 0;
     waiting = [];
@@ -940,6 +944,10 @@
     // 단축키는 몇 단계 아래 프레임에서든 최상위로 바로 온다 — 같은 출처이고 이 창이 그 프레임의 top 인지 본다.
     let fromDesc = false;
     try { fromDesc = !!e.source && e.source !== window && e.source.top === window && sameOriginWin(e.source); } catch {}
+    if (typeof d[MSG + 'Busy'] === 'boolean' && isTop && fromDesc && on) {
+      if (d[MSG + 'Busy']) childCliBusy.add(e.source); else childCliBusy.delete(e.source);
+      syncCliBusy();
+    }
     if (d[MSG + 'Toggle'] === true && isTop && fromDesc) toggle();
     // 하위 프레임이 클릭을 기다린다 — 최상위 자신의 번역은 그대로 두고, 놀고 있을 때 알약만 「눌러서 시작」으로 바꾼다.
     // 누르면 하위 프레임에 켜라는 신호를 보내고, 그 클릭의 활성화가 같은 출처 하위 프레임에도 전해진다.
@@ -1080,6 +1088,83 @@
   document.addEventListener('mousemove', onMousemove, true);
   document.addEventListener('mouseleave', hideTip);
 
+  // ── CLI 번역 중 표시(요청 상한·대기열은 읽기만 한다) ──
+  let busyChip = null, busyAnimation = null, busyShowTimer = 0, busyHideTimer = 0, busyPruneTimer = 0;
+  let reportedCliBusy = false;
+  const childCliBusy = new Set();
+  function removeBusyChip() {
+    busyAnimation?.cancel(); busyAnimation = null;
+    busyChip?.remove(); busyChip = null;
+  }
+  function positionBusyChip() {
+    if (!busyChip) return;
+    const pos = POS[settings.position] || POS['bottom-right'];
+    Object.assign(busyChip.style, { top: '', bottom: '', left: '', right: '', transform: '' }, pos);
+    if (btn && btn.style.display !== 'none') {
+      const rect = btn.getBoundingClientRect();
+      if (pos.bottom) busyChip.style.bottom = `${innerHeight - rect.top + 6}px`;
+      else {
+        busyChip.style.top = pos.top === '50%' ? `calc(50% + ${(rect.bottom - rect.top) / 2 + 6}px)` : `${rect.bottom + 6}px`;
+        busyChip.style.transform = pos.left === '50%' ? 'translateX(-50%)' : '';
+      }
+    }
+  }
+  function showBusyChip() {
+    busyChip = document.createElement('div');
+    busyChip.dataset.gwJa2koUi = '1';
+    busyChip.setAttribute('aria-hidden', 'true');
+    Object.assign(busyChip.style, { all: 'initial', position: 'fixed', zIndex: 2147483647, pointerEvents: 'none',
+      display: 'flex', alignItems: 'center', gap: '5px', padding: '5px 8px', borderRadius: '12px',
+      background: 'rgba(25,25,25,.78)', color: '#fff', font: '11px sans-serif' });
+    const ring = document.createElement('span');
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    Object.assign(ring.style, { all: 'initial', display: 'inline-block', boxSizing: 'border-box', width: '10px', height: '10px',
+      borderRadius: '50%', border: reduced ? '0' : '2px solid rgba(255,255,255,.35)',
+      borderTopColor: '#fff', background: reduced ? '#fff' : 'transparent' });
+    busyChip.append(ring, document.createTextNode(t('translating')));
+    if (torn) { removeBusyChip(); return; }
+    document.documentElement.appendChild(busyChip);
+    if (!reduced) busyAnimation = ring.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: 800, iterations: Infinity });
+    positionBusyChip();
+  }
+  function syncCliBusy(showNow = false) {
+    const enabled = !torn && on && !suspended && !document.hidden && settings?.engine && settings.engine !== 'builtin';
+    const localBusy = !!(enabled && (cliBusy > 0 || cliWait.length > 0));
+    if (!isTop) {
+      if (localBusy !== reportedCliBusy) {
+        reportedCliBusy = localBusy;
+        if (sameOriginWin(window.top)) window.top.postMessage({ [MSG + 'Busy']: localBusy }, self.origin);
+      }
+      return;
+    }
+    // 중첩 iframe 도 부모 사슬 전체가 문서에 붙어 있어야 살아 있는 요청이다.
+    for (const source of childCliBusy) {
+      try {
+        let w = source;
+        while (w !== window && sameOriginWin(w) && w.frameElement?.isConnected) w = w.parent;
+        if (w !== window) childCliBusy.delete(source);
+      } catch { childCliBusy.delete(source); }
+    }
+    if (!enabled || !childCliBusy.size) { clearTimeout(busyPruneTimer); busyPruneTimer = 0; }
+    else if (!busyPruneTimer) busyPruneTimer = setTimeout(() => { busyPruneTimer = 0; syncCliBusy(); }, 1000);
+    if (!enabled) {
+      clearTimeout(busyShowTimer); busyShowTimer = 0;
+      clearTimeout(busyHideTimer); busyHideTimer = 0;
+      removeBusyChip();
+      return;
+    }
+    if (localBusy || childCliBusy.size) {
+      clearTimeout(busyHideTimer); busyHideTimer = 0;
+      if (!busyChip && !busyShowTimer) {
+        if (showNow) showBusyChip();
+        else busyShowTimer = setTimeout(() => { busyShowTimer = 0; syncCliBusy(true); }, 300);
+      }
+    } else {
+      clearTimeout(busyShowTimer); busyShowTimer = 0;
+      if (busyChip && !busyHideTimer) busyHideTimer = setTimeout(() => { busyHideTimer = 0; removeBusyChip(); }, 250);
+    }
+  }
+
   // ── 스위치(알약) ──
   const POS = {
     'top-left': { top: '16px', left: '16px' },
@@ -1115,6 +1200,8 @@
     Object.assign(btn.style, base, POS[settings.position] || POS['bottom-right']);
     // 알약을 숨겨 둬도 클릭이 필요해지면(자기 것이든 하위 프레임 것이든) 보여 준다.
     btn.style.display = (settings.pill || needClick || (childNeedClick && idle())) && settings.site ? '' : 'none';
+    positionBusyChip();
+    syncCliBusy();
     if (!needClick) {
       const title = t('pillTitle', settings.shortcut ? ` (${isMac ? '⌘K' : 'Ctrl+K'})` : '');
       if (torn) return;

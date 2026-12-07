@@ -332,5 +332,8 @@
  },
  "autoThisSite": {
   "message": "Automatski prevodi ovu web-lokaciju"
+ },
+ "translating": {
+  "message": "Prevođenje…"
  }
 }

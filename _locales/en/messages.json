@@ -421,5 +421,8 @@
  },
  "engineNote": {
   "message": "Engine: {1}. Manage the engine and CLI setup in settings."
+ },
+ "translating": {
+  "message": "Translating…"
  }
 }

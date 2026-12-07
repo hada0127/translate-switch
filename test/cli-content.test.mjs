@@ -25,6 +25,7 @@ function context(reply = (m) => ({ ok: true, items: m.lines.map((line) => ({ t: 
     chrome: { runtime: { sendMessage(m) { messages.push(m); return Promise.resolve(reply(m)); } } },
     setTimeout(fn, ms) { timers.set(++id, { fn, ms }); return id; },
     clearTimeout(n) { timers.delete(n); }, console: { warn: (...args) => warnings.push(args) },
+    syncCliBusy() {}, childCliBusy: new Set(),
     sourceOf: async () => ({ lang: 'ja', sure: true }),
     remember(k, v) { c.cache.set(k, v); },
   });
@@ -554,3 +555,191 @@ for (const kind of ['noHost', 'noCli', 'notLoggedIn']) {
     h.c.disable();
   });
 }
+
+// 표시 테스트도 실제 CLI pipeline 을 쓰되 시간을 직접 진행해 300/250ms 경계를 확인한다.
+function busyPipeline({ top = true, reduced = false } = {}) {
+  const p = pipeline(), elements = [], posted = [];
+  let now = 0, timerId = 10000;
+  const element = () => ({ style: {}, dataset: {}, attrs: {}, children: [],
+    setAttribute(k, v) { this.attrs[k] = v; },
+    append(...children) { this.children.push(...children); },
+    remove() { elements.splice(elements.indexOf(this), 1); },
+    animate() { this.animated = true; return { cancel() {} }; },
+  });
+  const win = { frames: [], origin: 'https://example.test', location: { origin: 'https://example.test' }, postMessage: (m) => posted.push(m) };
+  win.top = win; win.parent = win;
+  const ownWindow = top ? win : { top: win, parent: win, frames: [] };
+  Object.assign(p.c, { torn: false, isTop: top, btn: null, window: ownWindow, self: win,
+    location: win.location, MSG: '__gwJa2Ko', t: (k) => k, matchMedia: () => ({ matches: reduced }),
+    alive: () => true, childNeedClick: false, idle: () => true, applyPill() {}, restoreStatus() {},
+    setTimeout(fn, ms) { const id = ++timerId; p.timers.set(id, { fn, ms, due: now + ms }); return id; },
+  });
+  Object.assign(p.c.document, { createElement: element, createTextNode: (text) => ({ text }),
+    documentElement: { appendChild: (el) => elements.push(el) } });
+  p.c.settings.position = 'bottom-right';
+  vm.runInContext(slice('  // ── CLI 번역 중 표시', '  function applyPill()') +
+    slice('  const sameOriginWin', '  function broadcast()') +
+    slice('  function onMessage(e)', "  window.addEventListener('message', onMessage)"), p.c);
+  const advance = async (ms) => {
+    const end = now + ms;
+    for (;;) {
+      const next = [...p.timers].filter(([, x]) => x.due <= end).sort((a, b) => a[1].due - b[1].due)[0];
+      if (!next) break;
+      const [id, x] = next; p.timers.delete(id); now = x.due; x.fn(); await tick();
+    }
+    now = end; await tick();
+  };
+  const start = async () => { p.c.enqueue([textNode('busy row', 10)]); await tick(); await advance(80); };
+  const answer = async () => {
+    const { m, d } = p.replies.shift();
+    d.resolve({ ok: true, items: m.lines.map((line) => ({ t: `번역:${line}`, l: 'en' })) });
+    await tick();
+  };
+  const child = (parent = win) => ({ top: win, parent, location: win.location, frameElement: { isConnected: true } });
+  const message = (source, busy, origin = win.location.origin) => p.c.onMessage({ source, origin, data: { __gwJa2KoBusy: busy } });
+  return { ...p, elements, posted, advance, start, answer, child, message, win };
+}
+
+test('CLI busy chip appears after 300ms and hides 250ms after the response', async () => {
+  const p = busyPipeline(); await p.start();
+  assert.equal(p.replies.length, 1); assert.equal(p.elements.length, 0);
+  await p.advance(299); assert.equal(p.elements.length, 0);
+  await p.advance(1); assert.equal(p.elements.length, 1);
+  const chip = p.elements[0];
+  assert.equal(chip.attrs['aria-hidden'], 'true'); assert.equal(chip.style.pointerEvents, 'none');
+  assert.equal(chip.children[0].animated, true); assert.equal(chip.children[1].text, 'translating');
+  await p.answer(); await p.advance(249); assert.equal(p.elements.length, 1);
+  await p.advance(1); assert.equal(p.elements.length, 0);
+});
+
+test('short CLI requests never show a chip; resumed work cancels the pending hide', async () => {
+  const p = busyPipeline(); await p.start(); await p.answer();
+  await p.advance(500); assert.equal(p.elements.length, 0);
+  p.c.enqueue([textNode('second row', 10)]); await tick(); await p.advance(380);
+  assert.equal(p.elements.length, 1);
+  await p.answer(); await p.advance(100);
+  p.c.enqueue([textNode('third row', 10)]); await tick(); await p.advance(380);
+  assert.equal(p.elements.length, 1);
+  await p.answer(); await p.advance(250); assert.equal(p.elements.length, 0);
+});
+
+// 실제 수명주기 진입점을 연결해 syncCliBusy 호출 누락도 검출한다.
+function busyLifecycle(p) {
+  Object.assign(p.c, { hideTimer: 0, scanTimer: 0, wantOn: false, failedPairs: new Set(),
+    ranges: new Map(), highlight: null, hideTip() {}, unmark() {}, status() {}, pillLabel() {}, broadcast() {},
+    releaseAll() { p.c.translators.releaseAll(); }, HIDE_RELEASE_MS: 60000, hiddenRelease() {}, unsuspend() {},
+    langKey: 'claude|ja>ko', ruleKey: JSON.stringify(p.c.settings.site), ANY_LETTERS: /./,
+    SCRIPT: {}, scriptOf: () => /./, autoDone: true, parentWants: false, restyle() {}, announceReady() {},
+    setState(v) { p.c.on = v; }, observer: null, pruneTimer: 0, grantTimer: 0, aliveTimer: 0, raf: 0,
+    clearInterval() {}, cancelAnimationFrame() {}, grantClose: null, tip: null, styles: new Set(), roots: new Set(),
+    onKeydown() {}, onMousemove() {}, suspendNow() {}, onPageShow() {}, onInstanceBoot() {}, BOOT_EVENT: 'boot',
+    instance: {}, grant() {}, popupToggle() {}, start() {}, diag() {},
+  });
+  p.c.window.removeEventListener = () => {};
+  p.c.document.removeEventListener = () => {};
+  vm.runInContext(slice('  function syncVisibility()', '  function suspendNow()') +
+    slice('  function disable()', '  // ── 같은 출처 하위 프레임') +
+    slice('  function applySettings(', '  function onStorage(') +
+    slice('  function teardown()', '  const aliveTimer ='), p.c);
+}
+
+for (const state of ['builtin', 'hidden', 'teardown', 'disable']) {
+  for (const visible of [false, true]) test(`CLI busy ${visible ? 'chip is removed' : 'show is cancelled'} via ${state} lifecycle`, async () => {
+    const p = busyPipeline(); busyLifecycle(p);
+    await p.start(); await p.advance(visible ? 300 : 100);
+    assert.equal(p.elements.length, visible ? 1 : 0);
+    if (state === 'builtin') p.c.applySettings({ ...p.c.settings, engine: 'builtin' });
+    else if (state === 'hidden') { p.c.document.hidden = true; p.c.syncVisibility(); }
+    else if (state === 'teardown') p.c.teardown();
+    else p.c.disable();
+    await p.advance(500);
+    assert.equal(p.elements.length, 0);
+    assert.equal(vm.runInContext('busyShowTimer', p.c), 0);
+    assert.equal(vm.runInContext('busyHideTimer', p.c), 0);
+    if (p.replies.length) await p.answer();
+  });
+}
+
+test('builtin never displays the CLI busy chip', async () => {
+  const p = busyPipeline(); p.c.settings.engine = 'builtin';
+  // builtin 경로에서는 CLI 요청이 없지만 오래된 요청 수치가 남아도 표시하지 않는다.
+  vm.runInContext('cliBusy = 1; syncCliBusy();', p.c);
+  await p.advance(1000); assert.equal(p.elements.length, 0);
+});
+
+test('disable removes the chip and cancels pending CLI work', async () => {
+  const p = busyPipeline(); await p.start(); await p.advance(300);
+  Object.assign(p.c, { hideTimer: 0, scanTimer: 0, wantOn: false, failedPairs: new Set(), langSeen: new Map(),
+    ranges: new Map(), highlight: null, hideTip() {}, unmark() {}, status() {}, pillLabel() {}, broadcast() {},
+    releaseAll() { p.c.translators.releaseAll(); } });
+  vm.runInContext(slice('  function disable()', '  // ── 같은 출처 하위 프레임'), p.c);
+  p.c.disable(); await p.advance(1000);
+  assert.equal(p.elements.length, 0); assert.equal(p.c.on, false); assert.equal(p.replies.length, 0);
+});
+
+test('child busy messages aggregate and reject foreign origins and unrelated windows', async () => {
+  const p = busyPipeline(), a = p.child(), b = p.child();
+  p.message(a, true, 'https://other.test'); p.message({ ...a, top: {} }, true);
+  await p.advance(300); assert.equal(p.elements.length, 0);
+  p.message(a, true); p.message(b, true); await p.advance(300);
+  assert.equal(p.elements.length, 1);
+  p.message(a, false); await p.advance(250); assert.equal(p.elements.length, 1);
+  p.message(b, false); await p.advance(250); assert.equal(p.elements.length, 0);
+});
+
+test('detaching an ancestor frame clears a nested child busy state', async () => {
+  const p = busyPipeline(), parent = p.child(), child = p.child(parent);
+  p.message(child, true); await p.advance(300); assert.equal(p.elements.length, 1);
+  parent.frameElement.isConnected = false;
+  await p.advance(950); assert.equal(p.elements.length, 0);
+});
+
+for (const detached of ['child', 'ancestor']) test(`detaching ${detached} before show without a false message never creates a chip`, async () => {
+  const p = busyPipeline(), parent = p.child(), child = p.child(parent);
+  p.message(child, true); await p.advance(299);
+  (detached === 'child' ? child : parent).frameElement.isConnected = false;
+  await p.advance(1); assert.equal(p.elements.length, 0);
+  assert.equal(vm.runInContext('childCliBusy.size', p.c), 0);
+  await p.advance(1250); assert.equal(p.elements.length, 0);
+});
+
+test('child reports only busy transitions and never renders a chip', async () => {
+  const p = busyPipeline({ top: false }); await p.start();
+  p.c.syncCliBusy(); await p.advance(300);
+  same(p.posted, [{ __gwJa2KoBusy: true }]); assert.equal(p.elements.length, 0);
+  await p.answer(); same(p.posted, [{ __gwJa2KoBusy: true }, { __gwJa2KoBusy: false }]);
+});
+
+test('reduced motion uses a dot and centered positions follow the visible pill', async () => {
+  const p = busyPipeline({ reduced: true });
+  p.c.settings.position = 'bottom-center';
+  p.c.btn = { style: { display: '' }, getBoundingClientRect: () => ({ top: 750, bottom: 784 }) };
+  await p.start(); await p.advance(300);
+  const chip = p.elements[0];
+  assert.equal(chip.children[0].animated, undefined); assert.equal(chip.children[0].style.background, '#fff');
+  assert.equal(chip.style.bottom, '56px'); assert.equal(chip.style.left, '50%');
+  p.c.settings.position = 'top-center'; p.c.positionBusyChip();
+  assert.equal(chip.style.top, '790px'); assert.equal(chip.style.bottom, '');
+  p.c.btn.style.display = 'none'; p.c.positionBusyChip();
+  assert.equal(chip.style.top, '16px'); assert.equal(chip.style.transform, 'translateX(-50%)');
+  await p.answer();
+});
+
+for (const side of ['left', 'right']) test(`middle-${side} chip follows the pill after viewport height changes`, async () => {
+  const p = busyPipeline();
+  p.c.settings.position = `middle-${side}`;
+  p.c.btn = { style: { display: '' }, getBoundingClientRect: () => ({
+    top: p.c.innerHeight / 2 - 17, bottom: p.c.innerHeight / 2 + 17, height: 34,
+  }) };
+  await p.start(); await p.advance(300);
+  const chip = p.elements[0];
+  assert.equal(chip.style.top, 'calc(50% + 23px)');
+  assert.equal(chip.style.transform, ''); assert.equal(chip.style[side], '16px');
+  p.c.innerHeight = 1000;
+  // 재배치 호출 없이도 CSS의 50% 기준으로 알약 바로 아래를 유지한다.
+  assert.equal(chip.style.top, 'calc(50% + 23px)');
+  p.c.positionBusyChip(); assert.equal(chip.style.top, 'calc(50% + 23px)');
+  p.c.btn.style.display = 'none'; p.c.positionBusyChip();
+  assert.equal(chip.style.top, '50%'); assert.equal(chip.style.transform, 'translateY(-50%)');
+  await p.answer();
+});

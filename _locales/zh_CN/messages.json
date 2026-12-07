@@ -332,5 +332,8 @@
  },
  "autoThisSite": {
   "message": "自动翻译此网站"
+ },
+ "translating": {
+  "message": "翻译中…"
  }
 }

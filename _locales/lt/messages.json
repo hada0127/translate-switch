@@ -332,5 +332,8 @@
  },
  "autoThisSite": {
   "message": "Automatiškai versti šią svetainę"
+ },
+ "translating": {
+  "message": "Verčiama…"
  }
 }

@@ -332,5 +332,8 @@
  },
  "autoThisSite": {
   "message": "Автоматичен превод на този сайт"
+ },
+ "translating": {
+  "message": "Превежда се…"
  }
 }

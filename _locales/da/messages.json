@@ -332,5 +332,8 @@
  },
  "autoThisSite": {
   "message": "Oversæt automatisk dette websted"
+ },
+ "translating": {
+  "message": "Oversætter…"
  }
 }

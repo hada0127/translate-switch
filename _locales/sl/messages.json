@@ -332,5 +332,8 @@
  },
  "autoThisSite": {
   "message": "Samodejno prevajaj to spletno mesto"
+ },
+ "translating": {
+  "message": "Prevajanje…"
  }
 }

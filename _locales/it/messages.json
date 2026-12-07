@@ -332,5 +332,8 @@
  },
  "autoThisSite": {
   "message": "Traduci automaticamente questo sito"
+ },
+ "translating": {
+  "message": "Traduzione…"
  }
 }

@@ -332,5 +332,8 @@
  },
  "autoThisSite": {
   "message": "แปลเว็บไซต์นี้อัตโนมัติ"
+ },
+ "translating": {
+  "message": "กำลังแปล…"
  }
 }

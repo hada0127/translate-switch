@@ -332,5 +332,8 @@
  },
  "autoThisSite": {
   "message": "Tự động dịch trang web này"
+ },
+ "translating": {
+  "message": "Đang dịch…"
  }
 }

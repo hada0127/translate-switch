@@ -332,5 +332,8 @@
  },
  "autoThisSite": {
   "message": "Automaticky překládat tento web"
+ },
+ "translating": {
+  "message": "Překládání…"
  }
 }

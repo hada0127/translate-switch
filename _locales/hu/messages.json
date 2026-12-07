@@ -332,5 +332,8 @@
  },
  "autoThisSite": {
   "message": "A webhely automatikus fordítása"
+ },
+ "translating": {
+  "message": "Fordítás…"
  }
 }

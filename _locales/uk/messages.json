@@ -332,5 +332,8 @@
  },
  "autoThisSite": {
   "message": "Автоматично перекладати цей сайт"
+ },
+ "translating": {
+  "message": "Переклад…"
  }
 }
