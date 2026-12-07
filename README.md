@@ -24,11 +24,15 @@ A Chrome extension that replaces only the foreign-language sentences on a page w
 3. Mac은 터미널에서 `bash ~/Downloads/translate-switch-install-mac.sh`, Windows는 `translate-switch-install-win.bat`을 실행합니다. 옵션에서 「다시 확인」을 눌러 호스트·CLI 경로·버전을 확인합니다.
 4. 제거할 때 Mac은 같은 파일에 `--uninstall`, Windows는 `-Uninstall`을 붙여 실행합니다. 옵션에서 내장 엔진으로 돌아가면 `nativeMessaging` 권한이 제거됩니다.
 
+모델은 설치된 호스트 파일에 고정되어 있어 확장 업데이트만으로는 바뀌지 않습니다. 기존 사용자는 업데이트된 확장 옵션에서 설치 파일을 새로 내려받아 다시 실행해야 합니다. 1.6.2부터 Claude 모델은 `haiku`, Codex 모델은 `gpt-6.1-terra`로 바뀝니다.
+
 엔진 선택은 `chrome.storage.local`에 저장되어 다른 PC로 동기화되지 않습니다. 설치·통신 상세는 [`host/README.md`](host/README.md)를 참고하세요. 호스트를 직접 호출할 때는 응답을 다 받을 때까지 stdin을 열어 두어야 합니다. 처리 중 stdin이 닫히면 취소로 보고 응답 없이 종료합니다.
 
 ### 검증한 CLI 버전과 격리 범위
 
 검증한 CLI 버전: **Claude Code 2.1.336 / Codex CLI 0.172.0**. 아래는 계획에 기록된 격리 실측의 명령 조합입니다. 다른 버전에서는 사용자가 동작·격리를 다시 확인해야 합니다. 런타임 도구 차단 셀프체크는 없습니다.
+
+CLI 오류가 계속되면 모델 미지원 가능성이 있으므로 해당 CLI를 위 검증 버전 이상으로 업데이트해 주세요.
 
 ```sh
 claude -p --tools "" --setting-sources "" --strict-mcp-config --mcp-config '{"mcpServers":{}}' --disable-slash-commands --no-session-persistence --output-format json --model haiku

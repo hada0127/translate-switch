@@ -1,6 +1,8 @@
 # Translate Switch CLI host
 
-CLI 엔진을 선택한 사용자만 이 호스트를 한 번 설치한다. Chrome과 이 PC에 이미 설치하고 로그인한 Claude Code 또는 Codex CLI가 필요하다. 호스트는 CLI나 API 키를 배포하지 않는다. 선택한 CLI가 페이지 글을 Anthropic 또는 OpenAI에 전송하며 제공자 약관이 적용된다.
+CLI 엔진을 선택한 사용자만 이 호스트를 설치합니다. Chrome과 이 PC에 이미 설치하고 로그인한 Claude Code 또는 Codex CLI가 필요하다. 호스트는 CLI나 API 키를 배포하지 않는다. 선택한 CLI가 페이지 글을 Anthropic 또는 OpenAI에 전송하며 제공자 약관이 적용된다.
+
+모델은 설치된 호스트 파일에 고정되어 있어 확장 업데이트만으로는 바뀌지 않습니다. 기존 사용자는 업데이트된 확장 옵션에서 설치 파일을 새로 내려받아 다시 실행해야 합니다. 1.6.2부터 Claude 모델은 `haiku`, Codex 모델은 `gpt-6.1-terra`로 바뀝니다.
 
 ## macOS 설치·제거
 
@@ -83,6 +85,8 @@ CLI는 빈 `tmp/req.<무작위>/`에서 독립 프로세스 그룹으로 실행�
 ## 실행 환경·검증한 CLI 조합
 
 검증한 CLI 버전은 **Claude Code 2.1.336 / Codex CLI 0.172.0**이다. 아래는 T0의 격리 실측 조합이며 다른 버전에서는 사용자가 동작·격리가 유지되는지 다시 확인해야 한다. 표식 토큰 미출력 결과는 해당 버전·명령에서 유출이 관찰되지 않았다는 **제한적 회귀 검사**다. 도구 부재 전체에 대한 증명은 아니다. 런타임 셀프체크는 없다.
+
+CLI 오류가 계속되면 모델 미지원 가능성이 있으므로 해당 CLI를 위 검증 버전 이상으로 업데이트해 주세요.
 
 ```sh
 claude -p --tools "" --setting-sources "" --strict-mcp-config --mcp-config '{"mcpServers":{}}' --disable-slash-commands --no-session-persistence --output-format json --model haiku
