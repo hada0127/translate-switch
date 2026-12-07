@@ -303,8 +303,12 @@
       if (!pending.length || dead) return;
       const batch = pending; pending = []; chars = 0;
       active.add(batch);
+      const g = gen;
       cliSlot().then(() => {
         if (dead) throw dead;
+        // 숨겨졌거나 멈췄거나 다시 시작됐으면 보내지 않는다 — 자리를 기다린 요청도, 긴 노드의 다음 청크도 여기서 멈춘다.
+        // 작업자가 노드를 큐로 되돌리고, 복귀하면 캐시에 없는 줄(받은 청크 다음)부터 다시 요청한다.
+        if (suspended || document.hidden || gen !== g) throw error('paused');
         return chrome.runtime.sendMessage({ type: 'gw-cli-translate', engine, source: src, target: tgt,
           lines: batch.map((x) => x.line), owner });
       }).then((response) => {

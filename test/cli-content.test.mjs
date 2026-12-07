@@ -20,7 +20,7 @@ function context(reply = (m) => ({ ok: true, items: m.lines.map((line) => ({ t: 
   let id = 0, token = 0;
   const c = vm.createContext({ settings: { engine: 'claude', site: { source: 'ja', target: 'ko' } },
     CLI_MAX_LINE: 4000, CACHE_MAX: 3000, cliLang: new Map(), cliLongWarned: false,
-    cache: new Map(), on: true, gen: 1, releaseEpoch: 0, RE: /./,
+    cache: new Map(), on: true, gen: 1, releaseEpoch: 0, RE: /./, suspended: false, document: { hidden: false },
     crypto: { getRandomValues: () => ({ join: () => `owner-${++token}` }) }, Uint32Array,
     chrome: { runtime: { sendMessage(m) { messages.push(m); return Promise.resolve(reply(m)); } } },
     setTimeout(fn, ms) { timers.set(++id, { fn, ms }); return id; },
@@ -235,6 +235,7 @@ function pipeline() {
   }
   return { ...h, replies, settle, sent, answer };
 }
+const sameNodes = (a, b) => assert.ok(a.length === b.length && a.every((x, i) => x === b[i]));
 const textNode = (text, top, height = 20) => ({ nodeValue: text, isConnected: true,
   parentElement: { getBoundingClientRect: () => ({ top, bottom: top + height, left: 0, right: height ? 100 : 0, width: height ? 100 : 0 }) } });
 
@@ -356,6 +357,56 @@ for (const state of ['hidden', 'suspended']) for (const end of ['response', 'can
     same(p.sent(), end === 'response' ? [['row0', 'row1']] : [['row0', 'row1'], ['row0', 'row1']]);
     same(rows.map((n) => n.nodeValue), ['번역:row0', '번역:row1']);
     assert.equal(p.c.queue.length, 0); assert.equal(p.c.failed.length, 0); assert.equal(p.replies.length, 0);
+  });
+}
+
+test('CLI: hidden after the first chunk of a long node sends no further chunk; resume continues from the next one', async () => {
+  const p = pipeline(), mail = Array.from({ length: 400 }, (_, i) => `mail${i}`);
+  const long = textNode(mail.join('\n'), 0, 0);
+  p.c.enqueue([long]);
+  await p.settle();
+  p.c.document.hidden = true;
+  await p.answer(); // mail0~39 응답은 숨긴 뒤 도착
+  same(p.sent().map((x) => x[0]), ['mail0']);
+  assert.equal(p.c.workers, 0); sameNodes(p.c.queue, [long]); assert.equal(p.c.cache.size, 40);
+  p.c.document.hidden = false;
+  p.c.enqueue([]);
+  await p.settle();
+  while (p.replies.length) await p.answer();
+  same(p.sent().map((x) => x[0]), mail.filter((_, i) => i % 40 === 0));
+  assert.equal(long.nodeValue, mail.map((x) => `번역:${x}`).join('\n'));
+  assert.equal(p.c.queue.length, 0); assert.equal(vm.runInContext('cliBusy', p.c), 0);
+});
+
+for (const cut of ['hidden', 'suspended', 'cancel', 'generation']) {
+  test(`CLI: a request waiting for a slot is not sent after ${cut}; the slot comes back and the nodes recover`, async () => {
+    const p = pipeline();
+    Object.assign(p.c, { settings: { engine: 'claude', site: { source: 'auto', target: 'en' } },
+      KANA: /[ぁ-ヿ]/, HANGUL: /[가-힣]/, HAN_ANY: /[一-鿿]/, kanaSeen: new Set(), retryOnce() {},
+      getDetector() { assert.fail('CLI must not use detector'); },
+      releaseAll() { p.c.releaseEpoch++; p.c.translators.releaseAll(); } });
+    vm.runInContext(slice('  async function sourceOf(', '  // ── 번역 작업'), p.c);
+    const texts = ['お知らせです', '정기 점검 안내', 'Weekly report'];
+    const rows = texts.map((x, i) => textNode(x, 10 + 30 * i));
+    const req = () => p.messages.filter((m) => m.type === 'gw-cli-translate').map((m) => m.source);
+    p.c.enqueue(rows);
+    await p.settle();
+    same(req(), ['ja', 'ko']); // auto 는 자리를 기다린다
+    if (cut === 'hidden') p.c.document.hidden = true;
+    else if (cut === 'suspended') p.c.suspended = true;
+    else if (cut === 'cancel') { p.c.suspended = true; p.c.releaseAll(); }
+    else p.c.gen++;
+    while (p.replies.length) await p.answer();
+    await p.settle();
+    same(req(), ['ja', 'ko']);
+    assert.equal(vm.runInContext('cliBusy', p.c), 0); assert.equal(p.c.workers, 0); assert.equal(p.c.failed.length, 0);
+    if (cut === 'generation') { assert.equal(p.c.queue.length, 0); p.c.enqueue(rows); } // 새 실행이 노드를 다시 모은다
+    else { sameNodes(p.c.queue, rows); p.c.document.hidden = false; p.c.suspended = false; p.c.enqueue([]); }
+    await p.settle();
+    while (p.replies.length) await p.answer();
+    same(req(), { hidden: ['ja', 'ko', 'auto'], suspended: ['ja', 'ko', 'auto'] }[cut] ?? ['ja', 'ko', 'ja', 'ko', 'auto']);
+    same(rows.map((n) => n.nodeValue), texts.map((x) => `번역:${x}`));
+    assert.equal(vm.runInContext('cliBusy', p.c), 0); assert.equal(p.c.queue.length, 0); assert.equal(p.c.failed.length, 0);
   });
 }
 
