@@ -412,10 +412,12 @@
     if (HANGUL.test(line)) return { lang: 'ko', sure: true };
     // 한자가 있고 페이지가 일본어·중국어면 페이지 언어로 본다(「PayPay残高確認」처럼 영문이 섞인 짧은 문구 포함).
     if (HAN_ANY.test(line) && ['ja', 'zh', 'zh-Hant'].includes(pageLang)) return { lang: pageLang, sure: true };
+    // CLI 는 줄마다 언어를 스스로 판정한다. 아래 가나 줄 수 기준을 CLI 에 쓰면 같은 줄의 원문 언어가 도중에 auto→ja 로 바뀌어
+    // 미리 받은 번역(auto 키)을 못 쓰고 한 줄씩 다시 요청한다.
+    if (settings.engine && settings.engine !== 'builtin') return { lang: 'auto', sure: true };
     // 페이지 언어는 아니지만 이 페이지에서 일본어(가나)가 이미 여러 줄 보였으면, 한자만 있는 줄도 일본어로 본다
     // (예: 한국어 그룹웨어 안의 일본어 메일 — 「件名」「添付資料」 같은 줄). 감지기를 안 써서 클릭도 덜 필요하다.
     if (HAN_ANY.test(line) && kanaSeen.size >= 3) return { lang: 'ja', sure: true };
-    if (settings.engine && settings.engine !== 'builtin') return { lang: 'auto', sure: true };
     // 감지기는 필요할 때만 만든다(만들 때도 클릭이 필요할 수 있어 아낀다).
     const epoch = releaseEpoch;
     const d = await getDetector();
@@ -432,12 +434,36 @@
 
   // ── 번역 작업 ──
   const queue = [];
-  let workers = 0; // CLI 상한 16: UNVERIFIED, T7 에서 확인
+  // CLI 작업자 2 = 백그라운드가 동시에 돌리는 CLI 호출 수. 더 띄우면 아직 안 보낸 화면 밖 묶음이 먼저 줄을 서 새 목록을 밀어낸다.
+  let workers = 0;
   let wGen = -1;
+  // 부모 요소 사각형으로 본 근사 판정이다 — visibility:hidden 은 보이는 것으로, display:contents 부모는 안 보이는 것으로 잘못 볼 수 있다.
+  function inView(n) {
+    const r = (n.parentElement || n.parentNode?.host)?.getBoundingClientRect();
+    return !!r && r.width > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+  }
+  // CLI: 다음에 보낼 노드 묶음을 큐에서 꺼낸다. 화면 안 노드부터, 보낼 줄이 CLI 요청 하나(40줄·8000자)에 들어갈 만큼.
+  // CLI 호출은 몇 초씩 걸려서 노드 하나씩 보내면 호출마다 몇 줄만 실리고 화면의 목록까지 한참 걸린다.
+  function takeCliBatch() {
+    const live = queue.filter(eligible); // 이미 빠졌거나 번역된 노드는 작업자도 건너뛴다
+    const shown = new Set(live.filter(inView));
+    const batch = [];
+    let lines = 0, chars = 0;
+    for (const n of [...shown, ...live.filter((x) => !shown.has(x))]) {
+      const parts = n.nodeValue.split(/\r?\n/).map((x) => x.trim()).filter((x) => x && RE.test(x) && x.length <= CLI_MAX_LINE &&
+        !(TGT_RE && !/\p{L}/u.test(x.replace(new RegExp(TGT_RE.source, 'gu'), ''))));
+      const size = parts.reduce((s, x) => s + x.length, 0);
+      if (batch.length && (lines + parts.length > 40 || chars + size > 8000)) break;
+      batch.push(n); lines += parts.length; chars += size;
+    }
+    const taken = new Set(batch);
+    queue.length = 0; queue.push(...live.filter((x) => !taken.has(x)));
+    return batch;
+  }
   function enqueue(nodes) {
     if (wGen !== gen) { wGen = gen; workers = 0; }
     queue.push(...nodes);
-    while (on && !suspended && !document.hidden && !needClick && workers < (settings?.engine && settings.engine !== 'builtin' ? 16 : 4) && queue.length) {
+    while (on && !suspended && !document.hidden && !needClick && workers < (settings?.engine && settings.engine !== 'builtin' ? 2 : 4) && queue.length) {
       workers++;
       const g = gen;
       work(g).finally(() => {
@@ -500,8 +526,24 @@
   }
   async function work(myGen) {
     const rule = settings.site; // 이 실행이 시작될 때의 규칙
-    while (on && !suspended && !document.hidden && gen === myGen && queue.length && !needClick) {
-      const n = queue.shift();
+    const cli = settings.engine && settings.engine !== 'builtin';
+    let batch = []; // CLI: 줄을 한 번에 요청해 둔(캐시로 받은) 노드 — 아래에서 하나씩 적용한다
+    try {
+    while (on && !suspended && !document.hidden && gen === myGen && (batch.length || queue.length) && !needClick) {
+      if (cli && !batch.length) {
+        batch = takeCliBatch();
+        const epoch = releaseEpoch;
+        const err = await prefetchCli(batch.flatMap((x) => x.nodeValue.split(/\r?\n/)), rule).then(() => null, (e) => e);
+        if (!on || gen !== myGen) return;
+        if (err && !suspended && !document.hidden && epoch === releaseEpoch) {
+          // 묶음 요청이 실패하면 노드마다 다시 보내지 않고 묶음 전체를 실패로 둔다(재시도·알림은 onDrain).
+          lastErr = { name: err?.name, message: err?.message || String(err), kind: err?.gwCliKind };
+          failed.push(...batch); batch = [];
+          console.warn('[translate-switch] skipped', err);
+        }
+        continue;
+      }
+      const n = batch.length ? batch.shift() : queue.shift();
       if (!eligible(n)) continue;
       const src = n.nodeValue;
       const epoch = releaseEpoch;
@@ -598,6 +640,10 @@
         failed.push(n);
         console.warn('[translate-switch] skipped', e);
       }
+    }
+    } finally {
+      // 숨김·중단으로 멈춘 작업자가 들고 있던 묶음은 큐 앞으로 되돌린다(다시 보이면 같은 경로로 이어서 처리).
+      if (batch.length && gen === myGen) queue.unshift(...batch);
     }
   }
   // 이 노드에서 미룬 언어를 등록한다. 처리하는 사이 3줄이 찼거나 번역기가 생겼으면 바로 다시 번역한다.

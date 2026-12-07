@@ -9,6 +9,8 @@ const slice = (start, end) => content.slice(content.indexOf(start), content.inde
 const cliSource = slice('  function cliTranslator(', '  function getTranslator(');
 const workSource = slice('  async function work(myGen)', '  // 이 노드에서 미룬 언어');
 const drainSource = slice('  function onDrain()', '  function remember(');
+const batchSource = slice('  // 부모 요소 사각형', '  function enqueue(');
+const enqueueSource = slice('  function enqueue(', '  // 큐가 비고 작업자도 없을 때');
 const tick = () => new Promise(setImmediate);
 const deferred = () => { let resolve; const p = new Promise((r) => { resolve = r; }); return { p, resolve }; };
 const same = (actual, expected) => assert.deepEqual(JSON.parse(JSON.stringify(actual)), expected);
@@ -36,12 +38,12 @@ function context(reply = (m) => ({ ok: true, items: m.lines.map((line) => ({ t: 
 }
 function worker(c, text) {
   const node = { nodeValue: text, isConnected: true };
-  Object.assign(c, { suspended: false, document: { hidden: false }, queue: [node], needClick: false,
+  Object.assign(c, { suspended: false, document: { hidden: false }, queue: [node], needClick: false, TGT_RE: null,
     eligible: () => true, pageLang: '', langSeen: new Map(), done: new Map(),
     failed: [], lastErr: null, waitingDetect: [], waiting: [], settleHeld() {}, deferDetect() {},
     mark() {}, maybeShowGrant() {}, askClick() { assert.fail('CLI needs no gesture'); },
   });
-  vm.runInContext(workSource, c);
+  vm.runInContext(batchSource + workSource, c);
   return node;
 }
 
@@ -188,6 +190,94 @@ test('CLI sourceOf keeps heuristics and falls back to auto without LanguageDetec
   same(await h.c.sourceOf('hello world'), { lang: 'auto', sure: true });
   same(await h.c.sourceOf('こんにちは'), { lang: 'ja', sure: true });
   same(await h.c.sourceOf('한국어'), { lang: 'ko', sure: true });
+});
+
+test('CLI keeps a Han-only line on auto after three kana lines; built-in still maps it to ja', async () => {
+  // 실사용 회귀: 일본어 메일이 3줄 보인 뒤 중국어 제목이 auto(미리 받은 키) → ja 로 바뀌어 한 줄씩 다시 요청됐다.
+  const h = context();
+  Object.assign(h.c, { settings: { engine: 'claude', site: { source: 'auto', target: 'ko' } },
+    TGT_RE: null, KANA: /[ぁ-ヿ]/, HANGUL: /[가-힣]/, HAN_ANY: /[一-鿿]/,
+    pageLang: '', kanaSeen: new Set(['か1', 'か2', 'か3']), waitingDetect: [],
+    getDetector() { assert.fail('must not use detector'); },
+  });
+  vm.runInContext(slice('  async function sourceOf(', '  // ── 번역 작업'), h.c);
+  same(await h.c.sourceOf('产品上线时间调整'), { lang: 'auto', sure: true });
+  h.c.settings.engine = 'builtin';
+  same(await h.c.sourceOf('产品上线时间调整'), { lang: 'ja', sure: true });
+});
+
+// 실제 enqueue + work + prefetchCli + cliTranslator 를 잇고, 백그라운드 응답 시점을 테스트가 정한다.
+function pipeline() {
+  const replies = [];
+  const h = context((m) => {
+    if (m.type === 'gw-cli-cancel') return { ok: true, dropped: 0 };
+    const d = deferred(); replies.push({ m, d }); return d.p;
+  });
+  Object.assign(h.c, { innerHeight: 800, innerWidth: 1200, wGen: -1, workers: 0, queue: [], suspended: false,
+    document: { hidden: false }, needClick: false, releaseWanted: false, initializing: false, TGT_RE: null,
+    pageLang: '', langSeen: new Map(), done: new Map(), failed: [], lastErr: null, waitingDetect: [], waiting: [],
+    settleHeld() {}, deferDetect() {}, mark() {}, maybeShowGrant() {}, onDrain() {}, releaseAll() {},
+    askClick() { assert.fail('CLI needs no gesture'); }, sourceOf: async () => ({ lang: 'auto', sure: true }),
+    eligible: (n) => n.isConnected && !h.c.done.has(n),
+  });
+  vm.runInContext(batchSource + enqueueSource + workSource, h.c);
+  const settle = async () => { for (let i = 0; i < 30; i++) await tick(); await h.flush(); for (let i = 0; i < 30; i++) await tick(); };
+  const sent = () => h.messages.filter((m) => m.type === 'gw-cli-translate').map((m) => m.lines);
+  async function answer() {
+    await settle();
+    const { m, d } = replies.shift();
+    d.resolve({ ok: true, items: m.lines.map((line) => ({ t: `번역:${line}`, l: 'en' })) });
+    await settle();
+  }
+  return { ...h, settle, sent, answer };
+}
+const textNode = (text, top, height = 20) => ({ nodeValue: text, isConnected: true,
+  parentElement: { getBoundingClientRect: () => ({ top, bottom: top + height, left: 0, right: height ? 100 : 0, width: height ? 100 : 0 }) } });
+
+test('CLI batch: one request carries the batch and its response is applied to the nodes', async () => {
+  // 실사용 회귀: 노드 하나씩 기다려 호출마다 몇 줄만 실렸고 화면 목록은 여러 호출 뒤에야 바뀌었다.
+  const p = pipeline(), rows = [textNode('row0', 10), textNode('row1\nrow1b', 40), textNode('row2', 70)];
+  p.c.enqueue(rows);
+  await p.settle();
+  same(p.sent(), [['row0', 'row1', 'row1b', 'row2']]);
+  same(rows.map((n) => n.nodeValue), ['row0', 'row1\nrow1b', 'row2']);
+  await p.answer();
+  same(rows.map((n) => n.nodeValue), ['번역:row0', '번역:row1\n번역:row1b', '번역:row2']);
+  assert.equal(p.sent().length, 1);
+});
+
+for (const state of ['hidden', 'suspended']) test(`CLI batch: mutation while ${state} sends nothing; resume sends the queued nodes`, async () => {
+  const p = pipeline(), node = textNode('late', 10);
+  if (state === 'hidden') p.c.document.hidden = true; else p.c.suspended = true;
+  p.c.enqueue([node]);
+  await p.settle();
+  same(p.sent(), []);
+  p.c.document.hidden = false; p.c.suspended = false;
+  p.c.enqueue([]);
+  await p.answer();
+  same(p.sent(), [['late']]);
+  assert.equal(node.nodeValue, '번역:late');
+});
+
+test('CLI batch: visible nodes added behind a queued off-screen backlog are sent before unsent off-screen nodes', async () => {
+  const p = pipeline();
+  const off = Array.from({ length: 100 }, (_, i) => textNode(`off${i}`, 0, 0));
+  p.c.enqueue(off);
+  await p.settle();
+  // 작업자 2 = 동시에 나가는 묶음 2개(40줄씩). 나머지 화면 밖 20줄은 아직 안 보냈다.
+  same(p.sent().map((x) => x.length), [40, 40]);
+  const rows = [textNode('row0', 10), textNode('row1', 40)];
+  p.c.enqueue(rows); // SPA 가 나중에 목록을 그렸다
+  await p.settle();
+  assert.equal(p.sent().length, 2);
+  await p.answer();
+  const third = p.sent()[2];
+  same(third.slice(0, 2), ['row0', 'row1']);
+  same(third.slice(2), Array.from({ length: 20 }, (_, i) => `off${80 + i}`));
+  await p.answer();
+  same(rows.map((n) => n.nodeValue), ['row0', 'row1']); // 셋째 묶음 응답 전
+  await p.answer();
+  same(rows.map((n) => n.nodeValue), ['번역:row0', '번역:row1']);
 });
 
 test('auto output language is used in the original-text tooltip', async () => {
