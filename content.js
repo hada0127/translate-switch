@@ -978,7 +978,8 @@
     const rk = JSON.stringify(next.site);
     if (key !== langKey) {
       // 사이트 언어가 바뀌면 지금 번역은 되돌리고 번역기를 새로 만든다.
-      const want = wantOn;
+      // 엔진만 바뀌었으면 켜져 있던 번역은 새 엔진으로 다시 켠다(disable 이 wantOn 을 지워 아래에서 다시 켜지 않았다).
+      const want = wantOn || (on && key.split('|')[1] === langKey.split('|')[1]);
       if (on) disable();
       wantOn = want;
       releaseAll();

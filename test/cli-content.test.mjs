@@ -463,6 +463,29 @@ test('engine change releases the previous translator owner and clears caches', a
   same(h.messages, [{ type: 'gw-cli-cancel', owner: tl.owner }]);
 });
 
+// 실사용 회귀: 번역이 켜진 탭에서 엔진을 바꾸면 applySettings 가 끄기만 하고 다시 켜지 않아 알약이 KO(꺼짐)로 돌아갔다.
+for (const [from, to, target, wasOn, expected] of [
+  ['builtin', 'claude', 'ko', true, [[true, 'claude']]],
+  ['claude', 'builtin', 'ko', true, [[true, 'builtin']]],
+  ['claude', 'codex', 'ko', true, [[true, 'codex']]],
+  ['claude', 'codex', 'ko', false, []],
+  ['claude', 'claude', 'en', true, []], // 언어를 바꾸면 지금처럼 끈다
+]) test(`settings ${from}→${to} ja>${target} with translation ${wasOn ? 'on' : 'off'} ${expected.length ? 'turns it back on with the new engine' : 'stays off'}`, () => {
+  const h = context(), calls = [];
+  Object.assign(h.c, { settings: { engine: from, site: { source: 'ja', target: 'ko' } }, torn: false,
+    langKey: `${from}|ja>ko`, ruleKey: JSON.stringify({ source: 'ja', target: 'ko' }),
+    wantOn: false, on: wasOn, RE: /./, ANY_LETTERS: /./, SCRIPT: {}, scriptOf: () => /./,
+    autoDone: true, readySent: false, isTop: true, parentWants: false,
+    releaseAll() {}, restyle() {}, restoreStatus() {}, applyPill() {}, announceReady() {}, syncVisibility() {},
+    disable() { h.c.on = false; h.c.wantOn = false; },
+    setState(v) { calls.push([v, h.c.settings.engine]); h.c.on = v; },
+  });
+  vm.runInContext(slice('  function applySettings(', '  function onStorage('), h.c);
+  h.c.applySettings({ engine: to, site: { source: 'ja', target } });
+  same(calls, expected);
+  assert.equal(h.c.on, expected.length > 0); assert.equal(h.c.wantOn, false);
+});
+
 test('prefetch cannot populate cache after the generation changes', async () => {
   const response = deferred(), h = context(() => response.p);
   const run = h.c.prefetchCli(['old'], h.c.settings.site);
