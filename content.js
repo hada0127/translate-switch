@@ -303,7 +303,7 @@
       if (!pending.length || dead) return;
       const batch = pending; pending = []; chars = 0;
       active.add(batch);
-      Promise.resolve().then(() => {
+      cliSlot().then(() => {
         if (dead) throw dead;
         return chrome.runtime.sendMessage({ type: 'gw-cli-translate', engine, source: src, target: tgt,
           lines: batch.map((x) => x.line), owner });
@@ -322,7 +322,7 @@
         const err = e?.gwCliKind ? e : error('cliError');
         if (CLI_FATAL.has(err.gwCliKind)) stop(err.gwCliKind);
         for (const item of batch) item.reject(err);
-      }).finally(() => active.delete(batch));
+      }).finally(() => { active.delete(batch); cliBusy--; cliNext(); });
     }
     function translateMany(lines) {
       if (dead) return Promise.reject(dead);
@@ -343,6 +343,12 @@
         try { Promise.resolve(chrome.runtime.sendMessage({ type: 'gw-cli-cancel', owner })).catch(() => {}); } catch {}
       } };
   }
+  // CLI 요청(40줄·8000자 이하 묶음 하나)의 동시 전송 상한은 여기 한 곳이다 — 이 페이지의 모든 언어·작업자를 합쳐 2개.
+  // 백그라운드도 CLI 를 2개씩 돌리므로 더 보내면 거기서 먼저 온 순서로 줄만 서고, 늦게 고른 화면 안 묶음이 그 뒤로 밀린다.
+  let cliBusy = 0;
+  const cliWait = [];
+  function cliSlot() { return new Promise((go) => { cliWait.push(go); cliNext(); }); }
+  function cliNext() { while (cliBusy < 2 && cliWait.length) { cliBusy++; cliWait.shift()(); } }
   async function prefetchCli(parts, rule) {
     const groups = new Map(), myGen = gen, epoch = releaseEpoch;
     for (const part of parts) {
@@ -362,10 +368,16 @@
     }
     await Promise.all([...groups].map(async ([src, unique]) => {
       const lines = [...unique], tl = await getTranslator(src, rule.target);
-      if (!on || gen !== myGen || epoch !== releaseEpoch) return;
-      const texts = await tl.translateMany(lines);
-      if (!on || gen !== myGen || epoch !== releaseEpoch) return;
-      lines.forEach((line, i) => remember(`${src}>${rule.target}|${line}`, texts[i]));
+      // 긴 노드는 요청 하나 크기(40줄·8000자)씩 앞의 응답을 받은 뒤 보낸다. 한꺼번에 보내면 전송 대기열을 이 노드가 다 차지한다.
+      for (let i = 0; i < lines.length;) {
+        let j = i, size = 0;
+        while (j < lines.length && j - i < 40 && (j === i || size + lines[j].length <= 8000)) size += lines[j++].length;
+        if (!on || gen !== myGen || epoch !== releaseEpoch) return;
+        const part = lines.slice(i, j), texts = await tl.translateMany(part);
+        if (!on || gen !== myGen || epoch !== releaseEpoch) return;
+        part.forEach((line, k) => remember(`${src}>${rule.target}|${line}`, texts[k]));
+        i = j;
+      }
     }));
   }
   function getTranslator(src, tgt) {
@@ -434,7 +446,7 @@
 
   // ── 번역 작업 ──
   const queue = [];
-  // CLI 작업자 2 = 백그라운드가 동시에 돌리는 CLI 호출 수. 더 띄우면 아직 안 보낸 화면 밖 묶음이 먼저 줄을 서 새 목록을 밀어낸다.
+  // CLI 작업자 2 = 동시에 준비하는 노드 묶음 수(요청 수 상한은 cliSlot). 더 띄우면 화면 밖 묶음이 미리 전송 대기열에 서서 새 목록을 밀어낸다.
   let workers = 0;
   let wGen = -1;
   // 부모 요소 사각형으로 본 근사 판정이다 — visibility:hidden 은 보이는 것으로, display:contents 부모는 안 보이는 것으로 잘못 볼 수 있다.

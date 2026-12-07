@@ -210,7 +210,11 @@ test('CLI keeps a Han-only line on auto after three kana lines; built-in still m
 function pipeline() {
   const replies = [];
   const h = context((m) => {
-    if (m.type === 'gw-cli-cancel') return { ok: true, dropped: 0 };
+    if (m.type === 'gw-cli-cancel') {
+      // 백그라운드처럼 그 owner 의 진행 중 요청을 cancelled 로 끝낸다.
+      for (const x of replies.filter((x) => x.m.owner === m.owner)) { replies.splice(replies.indexOf(x), 1); x.d.resolve({ ok: false, kind: 'cancelled' }); }
+      return { ok: true, dropped: 0 };
+    }
     const d = deferred(); replies.push({ m, d }); return d.p;
   });
   Object.assign(h.c, { innerHeight: 800, innerWidth: 1200, wGen: -1, workers: 0, queue: [], suspended: false,
@@ -229,7 +233,7 @@ function pipeline() {
     d.resolve({ ok: true, items: m.lines.map((line) => ({ t: `번역:${line}`, l: 'en' })) });
     await settle();
   }
-  return { ...h, settle, sent, answer };
+  return { ...h, replies, settle, sent, answer };
 }
 const textNode = (text, top, height = 20) => ({ nodeValue: text, isConnected: true,
   parentElement: { getBoundingClientRect: () => ({ top, bottom: top + height, left: 0, right: height ? 100 : 0, width: height ? 100 : 0 }) } });
@@ -279,6 +283,81 @@ test('CLI batch: visible nodes added behind a queued off-screen backlog are sent
   await p.answer();
   same(rows.map((n) => n.nodeValue), ['번역:row0', '번역:row1']);
 });
+
+test('CLI sends at most two requests at once across translators; the rest wait in order', async () => {
+  const replies = [], h = context((m) => { const d = deferred(); replies.push({ m, d }); return d.p; });
+  const reply = ({ m, d }) => d.resolve({ ok: true, items: m.lines.map((line) => ({ t: line, l: 'en' })) });
+  const lines = (p, n) => Array.from({ length: n }, (_, i) => `${p}${i}`);
+  const ja = h.c.cliTranslator('ja', 'ko'), auto = h.c.cliTranslator('auto', 'ko');
+  const all = Promise.all([ja.translateMany(lines('j', 80)), auto.translateMany(lines('a', 40))]);
+  await tick();
+  same(h.messages.map((m) => m.lines[0]), ['j0', 'j40']);
+  reply(replies.shift()); await tick();
+  same(h.messages.map((m) => m.lines[0]), ['j0', 'j40', 'a0']);
+  reply(replies.shift()); reply(replies.shift());
+  assert.equal((await all).flat().length, 120);
+});
+
+test('CLI: a long off-screen node goes one request at a time and a list added later is sent next', async () => {
+  // 리뷰 F1: 화면 밖 텍스트 노드 하나(서로 다른 400줄)가 40줄 요청 10개를 한꺼번에 띄워 뒤에 그려진 목록을 밀어냈다.
+  const p = pipeline(), mail = Array.from({ length: 400 }, (_, i) => `mail${i}`);
+  const long = textNode(mail.join('\n'), 0, 0);
+  p.c.enqueue([long]);
+  await p.settle();
+  same(p.sent().map((x) => x[0]), ['mail0']);
+  const rows = [textNode('row0', 10), textNode('row1', 40)];
+  p.c.enqueue(rows);
+  await p.settle();
+  same(p.sent().map((x) => x[0]), ['mail0', 'row0']);
+  await p.answer(); // mail0~39
+  same(p.sent().map((x) => x[0]), ['mail0', 'row0', 'mail40']);
+  await p.answer(); // row0·row1
+  same(rows.map((n) => n.nodeValue), ['번역:row0', '번역:row1']);
+  assert.equal(long.nodeValue, mail.join('\n'));
+  while (p.replies.length) { assert.ok(p.replies.length <= 2); await p.answer(); }
+  same(p.sent().map((x) => x.length), [40, 2, ...Array(9).fill(40)]);
+  assert.equal(long.nodeValue, mail.map((x) => `번역:${x}`).join('\n'));
+});
+
+test('CLI with the real sourceOf: a multilingual batch splits per language but only two requests run at once', async () => {
+  const p = pipeline();
+  Object.assign(p.c, { settings: { engine: 'claude', site: { source: 'auto', target: 'en' } },
+    KANA: /[ぁ-ヿ]/, HANGUL: /[가-힣]/, HAN_ANY: /[一-鿿]/, kanaSeen: new Set(), retryOnce() {},
+    getDetector() { assert.fail('CLI must not use detector'); } });
+  vm.runInContext(slice('  async function sourceOf(', '  // ── 번역 작업'), p.c);
+  const texts = ['お知らせです', '정기 점검 안내', 'Weekly report', '产品上线时间调整', 'プロジェクト会議'];
+  const rows = texts.map((x, i) => textNode(x, 10 + 30 * i));
+  p.c.enqueue(rows);
+  await p.settle();
+  const req = () => p.messages.filter((m) => m.type === 'gw-cli-translate').map((m) => [m.source, m.lines]);
+  same(req(), [['ja', ['お知らせです', 'プロジェクト会議']], ['ko', ['정기 점검 안내']]]);
+  await p.answer();
+  same(req().slice(2), [['auto', ['Weekly report', '产品上线时间调整']]]);
+  await p.answer(); await p.answer();
+  same(rows.map((n) => n.nodeValue), texts.map((x) => `번역:${x}`));
+  assert.equal(req().length, 3);
+});
+
+for (const state of ['hidden', 'suspended']) for (const end of ['response', 'cancel']) {
+  test(`CLI batch: ${state} after the request, then ${end}; resume applies the nodes with nothing left over`, async () => {
+    const p = pipeline(), rows = [textNode('row0', 10), textNode('row1', 40)];
+    p.c.releaseAll = () => { p.c.releaseEpoch++; p.c.translators.releaseAll(); };
+    p.c.enqueue(rows);
+    await p.settle();
+    same(p.sent(), [['row0', 'row1']]);
+    if (state === 'hidden') p.c.document.hidden = true; else p.c.suspended = true;
+    if (end === 'response') await p.answer();
+    else { p.c.releaseAll(); await p.settle(); } // 숨김 60초·중단 때 번역기를 내려놓는 경로(백그라운드가 cancelled 로 응답)
+    same(rows.map((n) => n.nodeValue), ['row0', 'row1']);
+    assert.equal(p.c.workers, 0); assert.equal(p.c.queue.length, 2); assert.equal(p.c.failed.length, 0);
+    p.c.document.hidden = false; p.c.suspended = false;
+    p.c.enqueue([]);
+    if (end === 'response') await p.settle(); else await p.answer();
+    same(p.sent(), end === 'response' ? [['row0', 'row1']] : [['row0', 'row1'], ['row0', 'row1']]);
+    same(rows.map((n) => n.nodeValue), ['번역:row0', '번역:row1']);
+    assert.equal(p.c.queue.length, 0); assert.equal(p.c.failed.length, 0); assert.equal(p.replies.length, 0);
+  });
+}
 
 test('auto output language is used in the original-text tooltip', async () => {
   const h = context(); h.c.sourceOf = async () => ({ lang: 'auto', sure: true });
