@@ -76,7 +76,7 @@ The following JSON request has a "prompt" field containing your instructions and
 
 **요청 처리 중 stdin이 닫히면 취소로 보고 응답 없이 종료한다.** 수동 호출과 테스트도 응답 프레임을 모두 받을 때까지 stdin을 열어 둬야 한다. 프레임만 쓰고 즉시 파이프를 닫는 호출은 취소다. EOF 감시는 T0에서 확인한 백그라운드 리더 방식이며 감시 간격은 1초다.
 
-타임아웃 상한은 `host/mac/host.sh` 상단의 **`TIMEOUT_SEC=90` 한 곳**에 둔다(확장은 95초). Codex는 T0 셸 측정에서 1줄 요청 10회 중 5회가 90초를 넘었으며 원인은 **UNVERIFIED**다. 이 구현도 계획의 90초를 유지하므로 같은 지연에서 `timeout`이 날 수 있다. 모델은 같은 파일 상단의 `CLAUDE_MODEL=sonnet`, `CODEX_MODEL=gpt-6.2-sol`이며 Codex 모델의 최적성은 **UNVERIFIED**다.
+타임아웃 상한은 `host/mac/host.sh` 상단의 **`TIMEOUT_SEC=90` 한 곳**에 둔다(확장은 95초). Codex는 T0 셸 측정에서 1줄 요청 10회 중 5회가 90초를 넘었으며 원인은 **UNVERIFIED**다. 이 구현도 계획의 90초를 유지하므로 같은 지연에서 `timeout`이 날 수 있다. 모델은 같은 파일 상단의 `CLAUDE_MODEL=haiku`, `CODEX_MODEL=gpt-6.1-terra`다(2026-12-07 메일 제목 20줄 번역 각 3회 실측에서 형식 통과 100%인 조합 중 가장 빠른 쪽).
 
 CLI는 빈 `tmp/req.<무작위>/`에서 독립 프로세스 그룹으로 실행한다. 정상·타임아웃·단절 모두 같은 cleanup으로 그룹에 TERM을 보내고 최대 5초 기다린 뒤 필요하면 KILL, wait, 임시 폴더 삭제를 한다. 단절 후 정리 기준은 8초다. 호스트 자체를 `kill -9`로 종료하면 trap이 실행되지 않는다. 다음 기동(요청·probe 모두)이 1시간 지난 tmp 항목을 회수하지만 강제 종료 후 고아 CLI 회수는 **UNVERIFIED**다.
 
@@ -85,8 +85,8 @@ CLI는 빈 `tmp/req.<무작위>/`에서 독립 프로세스 그룹으로 실행�
 검증한 CLI 버전은 **Claude Code 2.1.336 / Codex CLI 0.172.0**이다. 아래는 T0의 격리 실측 조합이며 다른 버전에서는 사용자가 동작·격리가 유지되는지 다시 확인해야 한다. 표식 토큰 미출력 결과는 해당 버전·명령에서 유출이 관찰되지 않았다는 **제한적 회귀 검사**다. 도구 부재 전체에 대한 증명은 아니다. 런타임 셀프체크는 없다.
 
 ```sh
-claude -p --tools "" --setting-sources "" --strict-mcp-config --mcp-config '{"mcpServers":{}}' --disable-slash-commands --no-session-persistence --output-format json --model sonnet
-codex exec --sandbox read-only --skip-git-repo-check --ephemeral --ignore-user-config --ignore-rules --disable code_mode_host --disable shell_tool --disable unified_exec --disable apps --disable plugins --disable hooks -m gpt-6.2-sol -o '<tmp>/out.txt' -
+claude -p --tools "" --setting-sources "" --strict-mcp-config --mcp-config '{"mcpServers":{}}' --disable-slash-commands --no-session-persistence --output-format json --model haiku
+codex exec --sandbox read-only --skip-git-repo-check --ephemeral --ignore-user-config --ignore-rules --disable code_mode_host --disable shell_tool --disable unified_exec --disable apps --disable plugins --disable hooks -m gpt-6.1-terra -o '<tmp>/out.txt' -
 ```
 
 Claude의 `--tools ""`가 파일 접근 도구를 차단하며 설정원·MCP·슬래시 명령·세션 저장을 끈다. `--bare`는 구독 로그인을 잃으므로 쓰지 않는다. Codex는 read-only만으로 파일 읽기를 막지 못해 위 기능 비활성화 조합을 사용한다. 남는 `collaboration.*`의 서브에이전트 제한 상속은 **UNVERIFIED**다.

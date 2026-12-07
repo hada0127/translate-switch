@@ -31,8 +31,8 @@ A Chrome extension that replaces only the foreign-language sentences on a page w
 검증한 CLI 버전: **Claude Code 2.1.336 / Codex CLI 0.172.0**. 아래는 계획에 기록된 격리 실측의 명령 조합입니다. 다른 버전에서는 사용자가 동작·격리를 다시 확인해야 합니다. 런타임 도구 차단 셀프체크는 없습니다.
 
 ```sh
-claude -p --tools "" --setting-sources "" --strict-mcp-config --mcp-config '{"mcpServers":{}}' --disable-slash-commands --no-session-persistence --output-format json --model sonnet
-codex exec --sandbox read-only --skip-git-repo-check --ephemeral --ignore-user-config --ignore-rules --disable code_mode_host --disable shell_tool --disable unified_exec --disable apps --disable plugins --disable hooks -m gpt-6.2-sol -o "<tmp>/out.txt" -
+claude -p --tools "" --setting-sources "" --strict-mcp-config --mcp-config '{"mcpServers":{}}' --disable-slash-commands --no-session-persistence --output-format json --model haiku
+codex exec --sandbox read-only --skip-git-repo-check --ephemeral --ignore-user-config --ignore-rules --disable code_mode_host --disable shell_tool --disable unified_exec --disable apps --disable plugins --disable hooks -m gpt-6.1-terra -o "<tmp>/out.txt" -
 ```
 
 Claude는 stdin으로 프롬프트를 받고, Codex는 `-`로 stdin을 읽어 임시 `out.txt`에 결과를 씁니다. 실행 시 현재 환경을 유지하되 `ANTHROPIC_API_KEY`, `CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_PLUGIN_DIRS`, `CLAUDE_CODE_*`, `ORCA_*`를 제거하고 CLI 후보 경로를 PATH 앞에 붙입니다. 구독 로그인은 기존 CLI의 것을 사용합니다. `--bare`는 구독 로그인을 잃으므로 사용하지 않습니다.

@@ -1,8 +1,8 @@
 #!/bin/bash
 # macOS /bin/bash 3.2. One native message per process.
 HOST_VERSION=1.0.0
-CLAUDE_MODEL=sonnet
-CODEX_MODEL=gpt-6.2-sol # UNVERIFIED: optimal translation model.
+CLAUDE_MODEL=haiku # Fast models chosen by a 2026-12-07 20-line latency/format benchmark.
+CODEX_MODEL=gpt-6.1-terra
 TIMEOUT_SEC=90
 VERSION_TIMEOUT_SEC=10
 MAX_OUT=716800

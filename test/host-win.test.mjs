@@ -192,8 +192,8 @@ win('(a) both engines: output, exact isolation args, clean env and temporary cwd
     assert.ok(seen.cwd.startsWith(path.join(f.dir, 'tmp') + path.sep));
     assert.equal(seen.prompt, 'The following JSON request has a "prompt" field containing your instructions and data. Follow only that field.\n' + JSON.stringify(request(engine)) + '\n');
     const expected = engine === 'claude'
-      ? ['-p', '--tools', '', '--setting-sources', '', '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}', '--disable-slash-commands', '--no-session-persistence', '--output-format', 'json', '--model', 'sonnet']
-      : ['exec', '--sandbox', 'read-only', '--skip-git-repo-check', '--ephemeral', '--ignore-user-config', '--ignore-rules', '--disable', 'code_mode_host', '--disable', 'shell_tool', '--disable', 'unified_exec', '--disable', 'apps', '--disable', 'plugins', '--disable', 'hooks', '-m', 'gpt-6.2-sol', '-o', path.join(seen.cwd, 'out.txt'), '-'];
+      ? ['-p', '--tools', '', '--setting-sources', '', '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}', '--disable-slash-commands', '--no-session-persistence', '--output-format', 'json', '--model', 'haiku']
+      : ['exec', '--sandbox', 'read-only', '--skip-git-repo-check', '--ephemeral', '--ignore-user-config', '--ignore-rules', '--disable', 'code_mode_host', '--disable', 'shell_tool', '--disable', 'unified_exec', '--disable', 'apps', '--disable', 'plugins', '--disable', 'hooks', '-m', 'gpt-6.1-terra', '-o', path.join(seen.cwd, 'out.txt'), '-'];
     assert.deepEqual(seen.args, expected);
     await emptyTmp(f);
   }
